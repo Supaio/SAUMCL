@@ -2,8 +2,8 @@ name: Security audit
 
 on:
   schedule:
-    # Mondays 00:00 UTC
-    - cron: "0 0 * * 1"
+    # First day of each month at 00:00 UTC
+    - cron: "0 0 1 * *"
   workflow_dispatch:
   push:
     branches: ['**']

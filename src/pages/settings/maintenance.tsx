@@ -28,7 +28,7 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import router from "next/router";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { type SubmitEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuKeyRound, LuShieldCheck } from "react-icons/lu";
 import MaintenanceCommunityPanel from "@/components/maintenance-community-panel";
@@ -354,7 +354,7 @@ const MaintenanceWorkspace = () => {
           {!loading && status?.accountUuid && !status.identity && (
             <Box
               as="form"
-              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
                 event.preventDefault();
                 if (!busy && status.configured && key.trim()) {
                   void handleActivate();

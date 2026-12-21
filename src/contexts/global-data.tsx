@@ -64,7 +64,7 @@ export const GlobalDataContextProvider: React.FC<{
     selectedPlayer?.playerType === PlayerType.Microsoft
       ? selectedPlayer.uuid
       : undefined;
-  const previousMicrosoftUuid = useRef<string>();
+  const previousMicrosoftUuid = useRef<string | undefined>(undefined);
   const [instanceList, setInstanceList] = useState<InstanceSummary[]>();
   const [selectedInstance, setSelectedInstance] = useState<InstanceSummary>();
   const [authServerList, setAuthServerList] = useState<AuthServer[]>();

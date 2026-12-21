@@ -23,7 +23,7 @@ export const emitDeepLink = (urls: string[]) => {
 
 export const useDeepLink = ({ trigger, onCall }: UseDeepLinkOptions) => {
   const didInit = useRef(false);
-  const unlistenRef = useRef<() => void>();
+  const unlistenRef = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
     function matchSubpath(path: string, rule: TriggerRule): boolean {

@@ -37,7 +37,7 @@ import styles from "@/styles/launch.module.css";
 interface CustomButtonProps extends Omit<IconButtonProps, "onClick"> {
   tooltip: string;
   onClick: () => void;
-  popoverContent: React.ReactElement;
+  popoverContent: React.ReactElement<{ onSelectCallback?: () => void }>;
   showAdd?: boolean;
   onAddClick?: () => void;
 }

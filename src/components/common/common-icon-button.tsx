@@ -5,7 +5,7 @@ import {
   PlacementWithLogical,
   Tooltip,
 } from "@chakra-ui/react";
-import { forwardRef } from "react";
+import { type ReactElement, forwardRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconType } from "react-icons";
 import {
@@ -49,7 +49,7 @@ export const CommonIconButton = forwardRef<
     const { t } = useTranslation();
     const { config } = useLauncherConfig();
 
-    const supportIcons: Record<string, JSX.Element> = {
+    const supportIcons: Record<string, ReactElement> = {
       add: <LuPlus />,
       copy: <LuCopy />,
       copyOrMove: <LuFiles />,

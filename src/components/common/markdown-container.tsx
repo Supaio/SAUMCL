@@ -80,11 +80,9 @@ const MarkdownContainer: React.FC<MarkdownContainerProps> = ({
       ));
     }
 
-    if (React.isValidElement(children)) {
-      const childProps = children.props?.children ?? null;
+    if (React.isValidElement<React.PropsWithChildren>(children)) {
       return React.cloneElement(children, {
-        ...children.props,
-        children: processGitHubMarks(childProps),
+        children: processGitHubMarks(children.props.children),
       });
     }
 
@@ -163,7 +161,7 @@ const MarkdownContainer: React.FC<MarkdownContainerProps> = ({
     // images
     img: ({ node, src, alt, ...rest }) => (
       <Image
-        src={src}
+        src={typeof src === "string" ? src : undefined}
         alt={alt}
         maxW="100%"
         my={2}
