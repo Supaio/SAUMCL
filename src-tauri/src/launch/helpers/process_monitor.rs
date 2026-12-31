@@ -6,16 +6,16 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use std::{fs, thread};
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager};
-use tokio;
+use tokio::sync::mpsc::Sender;
 
 use crate::instance::models::misc::Instance;
 use crate::launch::constants::*;
+use crate::launch::helpers::window_lifecycle::{IdleWindowAction, LaunchWindowState};
 use crate::launch::models::{LaunchError, LaunchingState};
 use crate::launch::playtime::PlaytimeState;
 use crate::launcher_config::models::{LauncherVisiablity, ProcessPriority};
@@ -32,6 +32,7 @@ struct OutputPipe<T: Read + Send + 'static> {
   start_time: Arc<Mutex<Option<Instant>>>,
   log_file: Arc<Mutex<File>>,
   display_log_window: bool,
+  launcher_visibility: LauncherVisiablity,
   ready_tx: Sender<()>,
   game_ready_flag: Arc<AtomicBool>,
 }
@@ -46,36 +47,56 @@ impl<T: Read + Send + 'static> OutputPipe<T> {
             .app
             .emit_to(&self.label, GAME_PROCESS_OUTPUT_EVENT, &line);
         }
-        writeln!(self.log_file.lock().unwrap(), "{line}").unwrap();
+        // A full log volume must not stop draining Java's pipe or hide readiness.
+        let _ = writeln!(self.log_file.lock().unwrap(), "{line}");
         // the first time when log contains 'render thread', 'lwjgl version', or 'lwjgl openal', send signal to launch command, close frontend modal.
         if !self.game_ready_flag.load(Ordering::SeqCst)
           && READY_FLAG.iter().any(|p| line.to_lowercase().contains(p))
+          && !self.game_ready_flag.swap(true, Ordering::SeqCst)
         {
-          self.game_ready_flag.store(true, Ordering::SeqCst);
-          // record Instant::now as game start time
-          let mut start_time_lock = self.start_time.lock().unwrap();
-          if start_time_lock.is_none() {
-            let started = Instant::now();
-            *start_time_lock = Some(started);
-            let historical_seconds = self
+          let window_state = self.app.state::<Mutex<LaunchWindowState>>();
+          let mut windows = window_state.lock().unwrap();
+          if !windows.is_running(self.launching_id) {
+            continue;
+          }
+
+          let started = Instant::now();
+          *self.start_time.lock().unwrap() = Some(started);
+          let historical_seconds = self
+            .app
+            .state::<Mutex<HashMap<String, Instance>>>()
+            .lock()
+            .unwrap()
+            .values()
+            .fold(0u128, |sum, instance| {
+              sum.saturating_add(instance.play_time)
+            })
+            .min(u64::MAX as u128) as u64;
+          if let Err(error) =
+            self
               .app
-              .state::<Mutex<HashMap<String, Instance>>>()
-              .lock()
-              .unwrap()
-              .values()
-              .fold(0u128, |sum, instance| {
-                sum.saturating_add(instance.play_time)
-              })
-              .min(u64::MAX as u128) as u64;
-            if let Err(error) = self.app.state::<PlaytimeState>().start(
-              self.launching_id,
-              historical_seconds,
-              started,
-            ) {
-              log::warn!("Playtime start: {error}");
+              .state::<PlaytimeState>()
+              .start(self.launching_id, historical_seconds, started)
+          {
+            log::warn!("Playtime start: {error}");
+          }
+
+          if let Some(window) = self.app.get_webview_window("main") {
+            match self.launcher_visibility {
+              LauncherVisiablity::RunningHidden => {
+                if window.minimize().is_ok() {
+                  windows.minimized();
+                }
+              }
+              LauncherVisiablity::StartHidden => {
+                if window.hide().is_ok() {
+                  windows.hidden();
+                }
+              }
+              LauncherVisiablity::Always => {}
             }
           }
-          let _ = self.ready_tx.send(());
+          let _ = self.ready_tx.try_send(());
         }
       }
     })
@@ -131,6 +152,12 @@ pub async fn monitor_process(
       .open(&log_file_path)?,
   ));
 
+  app
+    .state::<Mutex<LaunchWindowState>>()
+    .lock()
+    .unwrap()
+    .start(id);
+
   let log_window = if display_log_window {
     create_webview_window(&app, &label, "game_log", None, true)
       .await
@@ -151,6 +178,7 @@ pub async fn monitor_process(
       start_time: start_time.clone(),
       log_file: log_file.clone(),
       display_log_window,
+      launcher_visibility: launcher_visibility.clone(),
       ready_tx: ready_tx.clone(),
       game_ready_flag: game_ready_flag.clone(),
     })
@@ -167,6 +195,7 @@ pub async fn monitor_process(
       start_time: start_time.clone(),
       log_file: log_file.clone(),
       display_log_window,
+      launcher_visibility,
       ready_tx: ready_tx.clone(),
       game_ready_flag: game_ready_flag.clone(),
     })
@@ -175,7 +204,7 @@ pub async fn monitor_process(
 
   // polling thread (for changing window title, etc.)
   let stop_polling_flag = Arc::new(AtomicBool::new(false));
-  {
+  if !custom_title.trim().is_empty() && cfg!(windows) {
     let stop_polling_flag = stop_polling_flag.clone();
     let pid = child.id();
     let custom_title = custom_title.to_string();
@@ -184,18 +213,18 @@ pub async fn monitor_process(
         thread::sleep(std::time::Duration::from_millis(
           POLLING_OPERATION_INTERVAL_MS,
         ));
-        let _ = change_process_window_title(pid, &custom_title).is_err();
+        if !stop_polling_flag.load(Ordering::SeqCst) {
+          let _ = change_process_window_title(pid, &custom_title);
+        }
       }
     });
   };
 
-  // handle game process exit
-  let instance_id_clone = instance_id.clone();
-  let game_ready_flag = game_ready_flag.clone();
-  let stop_polling_flag = stop_polling_flag.clone();
-
-  tokio::spawn(async move {
-    let exit_ok = match child.wait() {
+  // Waiting for Java and draining its pipes can take the entire game session.
+  let exit = tokio::task::spawn_blocking(move || {
+    let status = child.wait();
+    stop_polling_flag.store(true, Ordering::SeqCst);
+    match status {
       Ok(status) => {
         if let Some(h) = stdout {
           let _ = h.join();
@@ -208,51 +237,56 @@ pub async fn monitor_process(
         if !game_ready_flag.load(Ordering::SeqCst) {
           false
         } else {
-          log_file.lock().unwrap().flush().unwrap();
+          let _ = log_file.lock().unwrap().flush();
           status.success()
         }
       }
 
       Err(e) => {
-        writeln!(
+        let _ = writeln!(
           log_file.lock().unwrap(),
           "[FATAL] Game process was killed Reason: {e}."
-        )
-        .unwrap();
+        );
         false
       }
-    };
-
-    stop_polling_flag.store(true, Ordering::SeqCst);
-    drop(log_file);
-    if let Err(error) = app.state::<PlaytimeState>().finish(id) {
-      log::warn!("Playtime finish: {error}");
     }
+  });
+
+  tokio::spawn(async move {
+    let exit_ok = exit.await.unwrap_or(false);
+    let action = {
+      let window_state = app.state::<Mutex<LaunchWindowState>>();
+      let mut windows = window_state.lock().unwrap();
+      let action = windows.finish(id);
+      if let Err(error) = app.state::<PlaytimeState>().finish(id) {
+        log::warn!("Playtime finish: {error}");
+      }
+      if action == IdleWindowAction::Restore
+        && let Some(window) = app.get_webview_window("main")
+      {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+      }
+      action
+    };
     let start_time_lock = *start_time.lock().unwrap();
     if let Some(start_time) = start_time_lock {
-      record_play_time(app.clone(), start_time, instance_id_clone).await;
+      record_play_time(app.clone(), start_time, instance_id).await;
     }
-    // handle launcher main window visiablity
-    match launcher_visibility {
-      LauncherVisiablity::RunningHidden => {
-        let main_window = app.get_webview_window("main").expect("no main window");
-        let _ = main_window.show();
-        let _ = main_window.set_focus();
+    if action == IdleWindowAction::ExitIfHidden {
+      let window_state = app.state::<Mutex<LaunchWindowState>>();
+      let mut windows = window_state.lock().unwrap();
+      if !windows.is_idle() {
+        windows.hidden();
+      } else if app
+        .get_webview_window("main")
+        .and_then(|window| window.is_visible().ok())
+        != Some(true)
+      {
+        app.exit(0);
+        return;
       }
-      LauncherVisiablity::StartHidden => {
-        // If the main window is still hidden (not shown again due to the single instance plugin when the user runs the launcher again), exit the launcher process
-        let main_window = app.get_webview_window("main").expect("no main window");
-        if let Ok(is_visible) = main_window.is_visible() {
-          if !is_visible {
-            app.exit(0);
-            return;
-          }
-        } else {
-          app.exit(0);
-          return;
-        }
-      }
-      _ => {}
     }
 
     if exit_ok {
@@ -286,7 +320,7 @@ pub async fn monitor_process(
     }
 
     if let Some(cmdline) = post_exit_command.as_ref().filter(|s| !s.trim().is_empty()) {
-      let _ = execute_command_line(cmdline);
+      let _ = execute_command_line(cmdline).await;
     }
   });
 

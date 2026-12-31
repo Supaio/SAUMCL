@@ -24,18 +24,18 @@ import {
   Textarea,
   VStack,
 } from "@chakra-ui/react";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { open, save } from "@tauri-apps/plugin-dialog";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { open } from "@tauri-apps/plugin-dialog";
 import router from "next/router";
 import { type SubmitEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuKeyRound, LuShieldCheck } from "react-icons/lu";
+import { CampusModList } from "@/components/campus-mod-list";
+import CampusPackEditor from "@/components/campus-pack-editor";
+import CampusPublisher from "@/components/campus-publisher";
 import MaintenanceCommunityPanel from "@/components/maintenance-community-panel";
 import { useLauncherConfig } from "@/contexts/config";
 import { useToast } from "@/contexts/toast";
 import { CampusDraft, MaintenanceStatus } from "@/models/maintenance";
-import { CAMPUS_CONFIG_URLS } from "@/services/home-servers";
 import { MaintenanceService } from "@/services/maintenance";
 
 const MaintenanceWorkspace = () => {
@@ -143,48 +143,13 @@ const MaintenanceWorkspace = () => {
     setDirty(true);
   };
 
-  const handleSave = async () => {
+  const handleSaveAndPreview = async () => {
     if (!draft) return;
     setBusy(true);
     try {
       await MaintenanceService.saveDraft(draft);
       setDirty(false);
-      toast({ title: t("MaintenanceSettingsPage.saved"), status: "success" });
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleExport = async () => {
-    if (!draft) return;
-    setBusy(true);
-    try {
-      const path = await save({
-        defaultPath: "campus-server.json",
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (!path) return;
-      await MaintenanceService.exportDraft(draft, path);
-      toast({
-        title: t("MaintenanceSettingsPage.exported"),
-        status: "success",
-      });
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePreview = async () => {
-    if (!draft) return;
-    setBusy(true);
-    try {
-      await MaintenanceService.saveDraft(draft);
       await MaintenanceService.applyPreview(draft);
-      setDirty(false);
       toast({
         title: t("MaintenanceSettingsPage.previewApplied"),
         status: "success",
@@ -196,82 +161,12 @@ const MaintenanceWorkspace = () => {
     }
   };
 
-  const handleInspectPack = async () => {
-    setBusy(true);
-    try {
-      const path = await open({
-        multiple: false,
-        filters: [{ name: "Modpack", extensions: ["zip", "mrpack"] }],
-      });
-      if (!path || typeof path !== "string") return;
-      const info = await MaintenanceService.inspectModpack(path);
-      const loaders: Record<string, CampusDraft["loader"]> = {
-        Unknown: "none",
-        Fabric: "fabric",
-        Forge: "forge",
-        LegacyForge: "forge",
-        Cleanroom: "forge",
-        NeoForge: "neoforge",
-        Quilt: "quilt",
-      };
-      const loader = loaders[info.metadata.modLoader?.loaderType || "Unknown"];
-      if (!loader) throw "PACK_FORMAT_UNSUPPORTED";
-      setDraft((current) =>
-        current
-          ? {
-              ...current,
-              minecraftVersion: info.metadata.clientVersion,
-              loader,
-              loaderVersion: info.metadata.modLoader?.version || "",
-              modpackVersion:
-                current.modpackVersion || info.metadata.version || "",
-              modpackSha256: info.sha256,
-            }
-          : current
-      );
-      setDirty(true);
-      toast({
-        title: t("MaintenanceSettingsPage.packInspected"),
-        status: "success",
-      });
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCopyConfigUrl = async () => {
-    try {
-      await writeText(CAMPUS_CONFIG_URLS.join("\n"));
-      toast({
-        title: t("MaintenanceSettingsPage.configUrlCopied"),
-        status: "success",
-      });
-    } catch (error) {
-      handleError(error);
-    }
-  };
-
-  const handleOpenConfigPage = async () => {
-    try {
-      await openUrl(
-        "https://gitlab.com/Supaio/saumcl/-/edit/main/public/campus-server.json"
-      );
-    } catch (error) {
-      handleError(error);
-    }
-  };
-
   const textField = (
     field:
       | "serverName"
       | "serverAddress"
       | "minecraftVersion"
-      | "loaderVersion"
-      | "modpackVersion"
-      | "modpackUrl"
-      | "modpackSha256",
+      | "loaderVersion",
     maxLength: number,
     placeholder?: string
   ) => (
@@ -319,24 +214,21 @@ const MaintenanceWorkspace = () => {
             )}
           </HStack>
           <Skeleton isLoaded={!loading}>
-            <Text fontSize="sm" className="secondary-text">
-              {status?.identity
-                ? t("MaintenanceSettingsPage.identity", {
-                    name: status.identity.name,
-                  })
-                : t("MaintenanceSettingsPage.introduction")}
-            </Text>
-          </Skeleton>
-          {!loading && status?.identity && (
             <HStack>
-              <Badge colorScheme="green">
-                {t("MaintenanceSettingsPage.permanent")}
-              </Badge>
-              <Text fontSize="xs" className="secondary-text">
-                {t("MaintenanceSettingsPage.permanentDescription")}
+              <Text fontSize="sm" className="secondary-text">
+                {status?.identity
+                  ? t("MaintenanceSettingsPage.identity", {
+                      name: status.identity.name,
+                    })
+                  : t("MaintenanceSettingsPage.introduction")}
               </Text>
+              {status?.identity && (
+                <Badge colorScheme="green">
+                  {t("MaintenanceSettingsPage.permanent")}
+                </Badge>
+              )}
             </HStack>
-          )}
+          </Skeleton>
           {!loading && status && !status.identity && (
             <>
               {(!status.configured || status.invalidSavedKey) && (
@@ -418,10 +310,6 @@ const MaintenanceWorkspace = () => {
       {!loading && status?.identity && draft && (
         <Card p={4}>
           <VStack align="stretch" spacing={4}>
-            <Alert status="info" borderRadius="md" fontSize="sm">
-              <AlertIcon />
-              {t("MaintenanceSettingsPage.localDraftNotice")}
-            </Alert>
             <Tabs colorScheme={primaryColor} size="sm" isLazy>
               <TabList flexWrap="wrap">
                 {["server", "modpack", "announcement", "preview"].map((tab) => (
@@ -493,23 +381,16 @@ const MaintenanceWorkspace = () => {
                   </SimpleGrid>
                 </TabPanel>
                 <TabPanel px={0}>
-                  <VStack align="stretch" spacing={4}>
-                    {textField("modpackVersion", 64)}
-                    {textField("modpackUrl", 2048, "https://…")}
-                    {textField("modpackSha256", 64)}
-                    <Button
-                      id="campus-inspect-pack"
-                      size="sm"
-                      alignSelf="flex-start"
-                      isDisabled={busy}
-                      onClick={handleInspectPack}
-                    >
-                      {t("MaintenanceSettingsPage.inspectPack")}
-                    </Button>
-                    <Text fontSize="sm" className="secondary-text">
-                      {t("MaintenanceSettingsPage.modpackDescription")}
-                    </Text>
-                  </VStack>
+                  <CampusPackEditor
+                    draft={draft}
+                    busy={busy}
+                    setBusy={setBusy}
+                    onError={handleError}
+                    onChange={(next) => {
+                      setDraft(next);
+                      setDirty(true);
+                    }}
+                  />
                 </TabPanel>
                 <TabPanel px={0}>
                   <VStack align="stretch" spacing={4}>
@@ -611,95 +492,61 @@ const MaintenanceWorkspace = () => {
                 </TabPanel>
                 <TabPanel px={0}>
                   <VStack align="stretch" spacing={3}>
+                    <Text fontWeight="semibold">{draft.serverName}</Text>
                     <Text fontSize="sm" className="secondary-text">
-                      {t("MaintenanceSettingsPage.previewDescription")}
+                      {[
+                        draft.serverAddress,
+                        draft.client?.name,
+                        draft.modpackVersion,
+                        draft.minecraftVersion &&
+                          "Minecraft " + draft.minecraftVersion,
+                        draft.loader !== "none" && draft.loader,
+                        draft.loaderVersion,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </Text>
-                    <Text fontSize="sm" fontWeight="semibold">
-                      {t("MaintenanceSettingsPage.playerConfigUrl")}
-                    </Text>
-                    {CAMPUS_CONFIG_URLS.map((url) => (
-                      <Input
-                        key={url}
-                        size="sm"
-                        value={url}
-                        isReadOnly
-                        aria-label={`${t("MaintenanceSettingsPage.playerConfigUrl")} ${url.includes("raw.githubusercontent.com") ? "GitHub" : "GitLab"}`}
-                      />
-                    ))}
-                    <HStack flexWrap="wrap">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleCopyConfigUrl}
+                    {draft.announcement && (
+                      <Text fontSize="sm" whiteSpace="pre-wrap">
+                        {draft.announcement}
+                      </Text>
+                    )}
+                    {draft.client && <CampusModList profile={draft} />}
+                    <Box as="details" fontSize="xs">
+                      <Box as="summary" cursor="pointer">
+                        {t("CampusPack.configDetails")}
+                      </Box>
+                      <Text
+                        as="pre"
+                        fontFamily="mono"
+                        whiteSpace="pre-wrap"
+                        overflowWrap="anywhere"
+                        p={3}
+                        maxH="320px"
+                        overflowY="auto"
+                        userSelect="text"
                       >
-                        {t("MaintenanceSettingsPage.copyConfigUrl")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleOpenConfigPage}
-                      >
-                        {t("MaintenanceSettingsPage.openConfigPage")}
-                      </Button>
-                    </HStack>
-                    <Text fontSize="xs" className="secondary-text">
-                      {t("MaintenanceSettingsPage.publishInstructions")}
-                    </Text>
-                    <Text
-                      as="pre"
-                      fontFamily="mono"
-                      fontSize="xs"
-                      whiteSpace="pre-wrap"
-                      overflowWrap="anywhere"
-                      p={3}
-                      bg="blackAlpha.50"
-                      borderRadius="md"
-                      maxH="360px"
-                      overflowY="auto"
-                      userSelect="text"
-                    >
-                      {JSON.stringify(draft, null, 2)}
-                    </Text>
+                        {JSON.stringify(draft, null, 2)}
+                      </Text>
+                    </Box>
                   </VStack>
                 </TabPanel>
               </TabPanels>
             </Tabs>
-            <HStack justify="space-between" flexWrap="wrap" gap={2}>
-              <Text fontSize="xs" className="secondary-text" aria-live="polite">
-                {t(
-                  dirty
-                    ? "MaintenanceSettingsPage.unsaved"
-                    : "MaintenanceSettingsPage.localOnly"
-                )}
-              </Text>
-              <HStack flexWrap="wrap">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  isDisabled={busy}
-                  onClick={handlePreview}
-                >
-                  {t("MaintenanceSettingsPage.applyPreview")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  isDisabled={busy}
-                  onClick={handleExport}
-                >
-                  {t("MaintenanceSettingsPage.export")}
-                </Button>
-                <Button
-                  size="sm"
-                  colorScheme={primaryColor}
-                  isLoading={busy}
-                  isDisabled={!dirty}
-                  onClick={handleSave}
-                >
-                  {t("MaintenanceSettingsPage.save")}
-                </Button>
-              </HStack>
-            </HStack>
+            <CampusPublisher
+              key={status.identity.id}
+              accountName={status.identity.name}
+              draft={draft}
+              dirty={dirty}
+              busy={busy}
+              setBusy={setBusy}
+              onSave={handleSaveAndPreview}
+              onDraftSaved={() => setDirty(false)}
+              onLoad={(profile) => {
+                setDraft(profile);
+                setDirty(true);
+              }}
+            />
           </VStack>
         </Card>
       )}

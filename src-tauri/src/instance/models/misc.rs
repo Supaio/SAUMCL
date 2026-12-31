@@ -279,6 +279,7 @@ pub enum InstanceError {
   InstallProfileParseError,
   ModLoaderVersionParseError,
   ModpackManifestParseError,
+  ModpackUpgradeSourceBusy,
   CurseForgeFilesMissing,
   CurseForgeFileMismatch,
   CurseForgePrismUnavailable,

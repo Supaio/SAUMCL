@@ -22,17 +22,19 @@ export function responseHandler(serviceDomain: string): MethodDecorator {
         return { status: "success", message, data };
       } catch (error: any) {
         const message = t(
-          `Services.${serviceDomain}.${String(propertyKey)}.error.title`
+          `Services.${serviceDomain}.${String(propertyKey)}.error.title`,
+          { defaultValue: t("General.operationFailed") }
         );
 
-        const details = String(error)
-          ? t(
-              `Services.${serviceDomain}.${String(propertyKey)}.error.description.${String(error)}`,
-              {
-                defaultValue: String(error),
-              }
-            )
-          : "";
+        const details =
+          typeof error === "string" && /^[\w-]+$/.test(error)
+            ? t(
+                `Services.${serviceDomain}.${String(propertyKey)}.error.description.${String(error)}`,
+                {
+                  defaultValue: "",
+                }
+              )
+            : "";
 
         if (isDev) {
           const errorSet = {

@@ -334,10 +334,6 @@ const MaintenanceCommunityPanel = ({
           <Heading size="sm">{t("MaintenanceCommunity.title")}</Heading>
           {busy && <Spinner size="sm" ml="auto" />}
         </HStack>
-        <Alert status="info" borderRadius="md" fontSize="sm">
-          <AlertIcon />
-          {t("MaintenanceCommunity.localNotice")}
-        </Alert>
         {!draft && !busy && (
           <Button size="sm" onClick={() => setReload((value) => value + 1)}>
             {t("MaintenanceSettingsPage.retry")}

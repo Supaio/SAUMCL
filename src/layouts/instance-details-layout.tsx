@@ -24,6 +24,7 @@ import {
   LuPackage,
   LuPackageOpen,
   LuPlay,
+  LuRefreshCw,
   LuSettings,
   LuSquareLibrary,
   LuSquarePlus,
@@ -214,6 +215,26 @@ const InstanceDetailsLayoutContent: React.FC<{ children: React.ReactNode }> = ({
               h={21}
             />
           ))}
+          {summary && (
+            <Button
+              leftIcon={<LuRefreshCw />}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const suffix = ` ${summary.modpackVersion}`;
+                const initialSearchQuery =
+                  summary.modpackVersion && summary.name.endsWith(suffix)
+                    ? summary.name.slice(0, -suffix.length)
+                    : summary.name;
+                openSharedModal("download-modpack", {
+                  initialSearchQuery,
+                  upgradeInstanceId: summary.id,
+                });
+              }}
+            >
+              {t("ModpackUpgrade.title")}
+            </Button>
+          )}
           <Button
             leftIcon={isLaunchInstance ? <LuCheck /> : <LuArrowLeftRight />}
             size="sm"

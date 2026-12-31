@@ -150,6 +150,19 @@ const HomeGlobe = () => {
     redraw.current = () => {
       dirty = true;
     };
+    const handleHoverHome = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key === "Home" &&
+        event.target === document.body &&
+        canvas.matches(":hover") &&
+        !event.defaultPrevented
+      ) {
+        event.preventDefault();
+        longitude.current = INITIAL_LONGITUDE;
+        redraw.current?.();
+      }
+    };
+    document.addEventListener("keydown", handleHoverHome);
     document.addEventListener("visibilitychange", handleVisibility);
     handleVisibility();
     const loadMap = async <T,>(file: string): Promise<T> => {
@@ -234,6 +247,7 @@ const HomeGlobe = () => {
       active = false;
       controller.abort();
       cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", handleHoverHome);
       document.removeEventListener("visibilitychange", handleVisibility);
       redraw.current = null;
     };

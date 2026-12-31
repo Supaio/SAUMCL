@@ -508,15 +508,8 @@ const SpotlightSearchModal: React.FC<Omit<ModalProps, "children">> = ({
             />
           </InputGroup>
         </ModalHeader>
-        <Divider />
-        <ModalBody minH="8rem" overflowY="auto">
-          {!queryText && (
-            <Center h="6rem">
-              <Text className="secondary-text">
-                ✨&nbsp;{t("SpotlightSearchModal.tip")}
-              </Text>
-            </Center>
-          )}
+        {queryText && <Divider />}
+        <ModalBody hidden={!queryText} minH="8rem" overflowY="auto">
           {queryText && instantRes.length > 0 && (
             <VStack spacing={4} align="stretch" my={2}>
               {groupSearchResults()}

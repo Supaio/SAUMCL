@@ -188,7 +188,7 @@ const SkinPreview: React.FC<SkinPreviewProps> = ({
           error instanceof Error
             ? error.message
             : t("SkinPreview.error.loadSkin");
-        onSkinError?.(errorMsg);
+        onSkinError?.(t("SkinPreview.error.loadSkin"));
         logger.error(`SkinPreview error: ${errorMsg}`);
       }
     })();

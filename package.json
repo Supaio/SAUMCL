@@ -1,6 +1,6 @@
 {
   "name": "saumcl",
-  "version": "19.4.0-indev",
+  "version": "19.5.0-indev",
   "private": true,
   "browserslist": [
     "Safari >= 14"

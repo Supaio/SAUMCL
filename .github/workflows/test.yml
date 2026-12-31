@@ -194,7 +194,7 @@ jobs:
         run: pnpm run version check
 
       - name: Test Build
-        run: pnpm tauri build --features devtools --no-bundle -- --profile test-build
+        run: pnpm tauri build --features devtools --no-bundle -- --profile test-build --locked
         env:
           # Exposed to Rust as compile-time constants by build.rs (all SJMCL_* env vars).
           SJMCL_BUILD_TYPE: test-build

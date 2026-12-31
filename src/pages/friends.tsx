@@ -52,7 +52,7 @@ const REPOSITORY_CARDS = [
 const FriendsPage = () => {
   const { t } = useTranslation();
   const toast = useToast();
-  const { feed, loading, failed, preview, stale, refresh } = useCommunityFeed();
+  const { feed, loading, failed, stale, refresh } = useCommunityFeed();
   const links = (feed?.links.filter((link) => link.enabled) ?? []).filter(
     (link, index, enabledLinks) => {
       const repository = REPOSITORY_CARDS.find((item) =>
@@ -96,9 +96,6 @@ const FriendsPage = () => {
         <HStack spacing={3}>
           <Icon as={LuLink} color="blue.400" boxSize={6} />
           <Heading size="md">{t("FriendsPage.title")}</Heading>
-          {preview && (
-            <Badge colorScheme="orange">{t("Community.preview")}</Badge>
-          )}
         </HStack>
         <CommonIconButton
           icon="refresh"
@@ -106,9 +103,6 @@ const FriendsPage = () => {
           onClick={() => void refresh()}
         />
       </HStack>
-      <Text fontSize="sm" className="secondary-text">
-        {t("FriendsPage.description")}
-      </Text>
       {!links.length && (
         <Card id="friends-empty" p={8}>
           <VStack spacing={3}>
@@ -121,9 +115,6 @@ const FriendsPage = () => {
                     ? "Community.loadFailed"
                     : "FriendsPage.empty"
               )}
-            </Text>
-            <Text fontSize="sm" className="secondary-text">
-              {t("FriendsPage.emptyHint")}
             </Text>
           </VStack>
         </Card>
@@ -148,10 +139,7 @@ const FriendsPage = () => {
                   const name = repository
                     ? t(`FriendsPage.repositories.${repository.key}`)
                     : link.name;
-                  const description =
-                    repository?.key === "author"
-                      ? t("FriendsPage.maintainerDescription")
-                      : link.description;
+                  const description = repository ? undefined : link.description;
                   return (
                     <Card
                       key={link.id}

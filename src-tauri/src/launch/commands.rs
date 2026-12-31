@@ -6,13 +6,17 @@ use std::io::BufReader;
 use std::io::prelude::*;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, mpsc};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State};
+use tokio::sync::mpsc;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
+
+#[cfg(target_os = "windows")]
+use crate::launch::helpers::minecraft_games::{self, Game, GameInfo};
 
 use crate::account::helpers::misc::get_selected_player_info;
 use crate::account::helpers::offline::yggdrasil_server::YggdrasilServer;
@@ -43,9 +47,7 @@ use crate::launch::helpers::process_monitor::{
 use crate::launch::models::{LaunchError, LaunchingState};
 use crate::launch::playtime::{PlaytimeState, PlaytimeStats};
 use crate::launcher_config::helpers::java::refresh_and_update_javas;
-use crate::launcher_config::models::{
-  FileValidatePolicy, JavaInfo, LauncherConfig, LauncherVisiablity,
-};
+use crate::launcher_config::models::{FileValidatePolicy, JavaInfo, LauncherConfig};
 use crate::resource::helpers::misc::get_source_priority_list;
 use crate::tasks::commands::schedule_progressive_task_group;
 use crate::utils::fs::create_zip_from_dirs;
@@ -75,6 +77,44 @@ pub async fn retrieve_playtime_stats(
     state.import_history(historical_seconds)?;
   }
   state.snapshot()
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn is_bedrock_installed() -> Result<bool, &'static str> {
+  tokio::task::spawn_blocking(crate::launch::helpers::bedrock::is_installed)
+    .await
+    .map_err(|_| "BEDROCK_DETECTION_FAILED")?
+    .map_err(|error| {
+      log::warn!("Windows Bedrock detection failed: {error}");
+      "BEDROCK_DETECTION_FAILED"
+    })
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn launch_bedrock(app: AppHandle) -> Result<(), &'static str> {
+  tokio::task::spawn_blocking(crate::launch::helpers::bedrock::launch)
+    .await
+    .map_err(|_| "BEDROCK_LAUNCH_FAILED")??;
+  crate::launch::helpers::bedrock::watch_playtime(app, true);
+  Ok(())
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn list_minecraft_games() -> Result<Vec<GameInfo>, &'static str> {
+  tokio::task::spawn_blocking(minecraft_games::list)
+    .await
+    .map_err(|_| "GAME_DETECTION_FAILED")
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn launch_minecraft_game(app: AppHandle, game: Game) -> Result<(), &'static str> {
+  tokio::task::spawn_blocking(move || minecraft_games::launch(&app, game))
+    .await
+    .map_err(|_| "GAME_LAUNCH_FAILED")?
 }
 
 // Step 1: select suitable java runtime environment.
@@ -140,10 +180,14 @@ pub async fn select_suitable_jre(
   )
   .await?;
 
-  let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+  let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
   let mut launching = launching_queue_state.lock()?;
+  // Log windows, playtime and process monitoring share this ID.
+  let id = launching
+    .last()
+    .map_or(timestamp, |last| timestamp.max(last.id + 1));
   launching.push(LaunchingState {
-    id: timestamp,
+    id,
     game_config,
     client_info,
     selected_java,
@@ -370,7 +414,7 @@ pub async fn launch_game(
   let LaunchCommand {
     class_paths,
     args: cmd_args,
-  } = generate_launch_command(&app, quick_play_singleplayer, quick_play_multiplayer).await?;
+  } = generate_launch_command(&app, id, quick_play_singleplayer, quick_play_multiplayer).await?;
 
   let wrapper = game_config
     .advanced
@@ -390,7 +434,7 @@ pub async fn launch_game(
 
   let precall_cmd = game_config.advanced.custom_commands.precall_command.clone();
   if !precall_cmd.trim().is_empty() {
-    let _ = execute_command_line(&precall_cmd);
+    let _ = execute_command_line(&precall_cmd).await;
   }
 
   let mut graphics_env_var = build_graphics_environment_variables(
@@ -406,31 +450,29 @@ pub async fn launch_game(
   #[cfg(target_os = "windows")]
   cmd_base.creation_flags(0x08000000);
 
-  let child = cmd_base
-    .current_dir(&work_dir)
-    .env("CLASSPATH", class_paths.join(get_separator()))
-    .envs(graphics_env_var)
-    .args(cmd_args)
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .spawn()?;
-
-  let pid = child.id();
-
-  // set process priority (if error, keep silent)
-  let _ = set_process_priority(pid, &game_config.performance.process_priority);
-
-  {
+  let child = {
     let mut launching_queue = launching_queue_state.lock()?;
     let launching = launching_queue
-      .last_mut()
+      .iter_mut()
+      .find(|launch| launch.id == id)
       .ok_or(LaunchError::LaunchingStateNotFound)?;
-    launching.pid = pid;
+    let child = cmd_base
+      .current_dir(&work_dir)
+      .env("CLASSPATH", class_paths.join(get_separator()))
+      .envs(graphics_env_var)
+      .args(cmd_args)
+      .stdout(Stdio::piped())
+      .stderr(Stdio::piped())
+      .spawn()?;
+    launching.pid = child.id();
     launching.full_command = full_cmd;
-  }
+    child
+  };
+
+  let _ = set_process_priority(child.id(), &game_config.performance.process_priority);
 
   // wait for the game window, create log window if needed
-  let (tx, rx) = mpsc::channel();
+  let (tx, mut rx) = mpsc::channel(1);
   monitor_process(
     app.clone(),
     id,
@@ -449,14 +491,8 @@ pub async fn launch_game(
     ),
   )
   .await?;
-  let _ = rx.recv();
-
-  if game_config.launcher_visibility != LauncherVisiablity::Always {
-    let _ = app
-      .get_webview_window("main")
-      .expect("no main window")
-      .hide();
-  }
+  // Both output pipes close without sending if the game exits before readiness.
+  let _ = rx.recv().await;
 
   Ok(())
 }

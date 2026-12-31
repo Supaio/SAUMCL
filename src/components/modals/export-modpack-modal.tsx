@@ -178,11 +178,10 @@ const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
           });
         }
       })
-      .catch((error) => {
+      .catch(() => {
         if (!isActive) return;
         toast({
           title: t("Services.instance.retrieveExportableFileList.error.title"),
-          description: String(error),
           status: "error",
         });
       })
@@ -290,10 +289,9 @@ const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
           status: "error",
         });
       }
-    } catch (error) {
+    } catch {
       toast({
         title: t("Services.instance.exportModpack.error.title"),
-        description: String(error),
         status: "error",
       });
     } finally {

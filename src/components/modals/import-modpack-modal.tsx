@@ -3,6 +3,7 @@ import {
   AlertIcon,
   Button,
   Center,
+  Checkbox,
   HStack,
   Modal,
   ModalBody,
@@ -31,12 +32,14 @@ import {
   loaderTypesToIcon,
 } from "@/components/modals/create-instance-modal";
 import { useLauncherConfig } from "@/contexts/config";
+import { useGlobalData } from "@/contexts/global-data";
 import { useTaskContext } from "@/contexts/task";
 import { useToast } from "@/contexts/toast";
 import {
   CurseForgeImportSettings,
   CurseForgeImportStatus,
   ModpackMetaInfo,
+  ModpackUpgradeOptions,
 } from "@/models/instance/misc";
 import {
   ModLoaderResourceInfo,
@@ -50,27 +53,47 @@ interface ImportModpackModalProps extends Omit<ModalProps, "children"> {
   path: string;
   publishedRelease?: [number, number];
   previousSettings?: CurseForgeImportSettings;
+  upgradeInstanceId?: string;
 }
 
 const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
   path,
   publishedRelease,
   previousSettings,
+  upgradeInstanceId = previousSettings?.upgrade?.instanceId,
   ...modalProps
 }) => {
   const { config } = useLauncherConfig();
+  const { getInstanceList } = useGlobalData();
   const router = useRouter();
   const toast = useToast();
   const { installCurseForgeWhenDownloaded } = useTaskContext();
   const primaryColor = config.appearance.theme.primaryColor;
   const { onClose } = modalProps;
+  const source = upgradeInstanceId
+    ? getInstanceList()?.find((instance) => instance.id === upgradeInstanceId)
+    : undefined;
+  const [copySaves, setCopySaves] = useState(
+    previousSettings?.upgrade?.copySaves ?? true
+  );
+  const upgrade = useMemo<ModpackUpgradeOptions | undefined>(
+    () =>
+      upgradeInstanceId
+        ? { instanceId: upgradeInstanceId, copySaves }
+        : undefined,
+    [copySaves, upgradeInstanceId]
+  );
 
   const [modpack, setModpack] = useState<ModpackMetaInfo>();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [iconSrc, setIconSrc] = useState("");
   const [gameDirectory, setGameDirectory] = useState(
-    previousSettings?.gameDirectory ?? config.localGameDirectories[0]
+    previousSettings?.gameDirectory ??
+      config.localGameDirectories.find((directory) =>
+        upgradeInstanceId?.startsWith(`${directory.name}:`)
+      ) ??
+      config.localGameDirectories[0]
   );
   const [isPageLoading, setIsPageLoading] = useState(true);
   const [isBtnLoading, setIsBtnLoading] = useState(false);
@@ -164,6 +187,7 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
           iconSrc,
           gameDirectory,
           sourceDirectory,
+          upgrade,
         });
         onClose();
         if (router.pathname !== "/downloads") void router.push("/downloads");
@@ -281,7 +305,8 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
           gameDirectory,
           name,
           description,
-          iconSrc
+          iconSrc,
+          upgrade
         );
         onClose();
         router.push("/downloads");
@@ -320,7 +345,8 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
         path,
         undefined,
         undefined,
-        modpack.version
+        modpack.version,
+        upgrade
       );
       if (createResp.status === "success") {
         onClose();
@@ -358,6 +384,7 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
     showCurseForgeError,
     sourceDirectory,
     toast,
+    upgrade,
   ]);
 
   useEffect(() => {
@@ -387,14 +414,23 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
         if (!current) return;
         if (response.status === "success") {
           setModpack(response.data);
+          const metadata = response.data;
+          const baseName = sanitizeFileName(
+            metadata.version &&
+              (upgradeInstanceId || metadata.modpackSource === "CurseForge")
+              ? `${metadata.name} ${metadata.version}`
+              : metadata.name
+          );
+          const nameMatchesSource = upgradeInstanceId
+            ?.toLowerCase()
+            .endsWith(`:${baseName.toLowerCase()}`);
           setName(
             previousSettings?.name ??
-              sanitizeFileName(
-                response.data.modpackSource === "CurseForge" &&
-                  response.data.version
-                  ? `${response.data.name} ${response.data.version}`
-                  : response.data.name
-              )
+              (upgradeInstanceId && nameMatchesSource
+                ? sanitizeFileName(
+                    `${baseName} ${t("ModpackUpgrade.newSuffix")}`
+                  )
+                : baseName)
           );
           setDescription(
             previousSettings?.description ?? response.data.description ?? ""
@@ -423,7 +459,7 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
     return () => {
       current = false;
     };
-  }, [path, previousSettings, toast, onClose]);
+  }, [path, previousSettings, toast, onClose, upgradeInstanceId]);
 
   return (
     <Modal
@@ -437,7 +473,11 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
     >
       <ModalOverlay />
       <ModalContent h="100%">
-        <ModalHeader>{t("ImportModpackModal.header.title")}</ModalHeader>
+        <ModalHeader>
+          {t(
+            upgrade ? "ModpackUpgrade.title" : "ImportModpackModal.header.title"
+          )}
+        </ModalHeader>
         <ModalCloseButton isDisabled={isBtnLoading || preparingDownload} />
         <ModalBody h="100%">
           {isPageLoading ? (
@@ -472,17 +512,16 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
                                 : "ImportModpackModal.curseforge.scanning"
                             )}
                       </Text>
-                      {!filesReady && (
-                        <Text fontSize="sm">
-                          {t(
-                            directDownloadFailed
-                              ? "ImportModpackModal.curseforge.downloadIncomplete"
-                              : waitingForFiles
-                                ? "ImportModpackModal.curseforge.waiting"
-                                : "ImportModpackModal.curseforge.downloadHelp"
-                          )}
-                        </Text>
-                      )}
+                      {!filesReady &&
+                        (directDownloadFailed || waitingForFiles) && (
+                          <Text fontSize="sm">
+                            {t(
+                              directDownloadFailed
+                                ? "ImportModpackModal.curseforge.downloadIncomplete"
+                                : "ImportModpackModal.curseforge.waiting"
+                            )}
+                          </Text>
+                        )}
                     </VStack>
                   </Alert>
                   {!filesReady && !preparingDownload && (
@@ -560,6 +599,30 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
                 gameDirectory={gameDirectory}
                 setGameDirectory={setGameDirectory}
               />
+              {upgrade && (
+                <VStack align="start" w="100%" spacing={2}>
+                  {source && (
+                    <Text fontWeight="medium">
+                      {t("ModpackUpgrade.currentInstance", {
+                        name: source.name,
+                      })}
+                    </Text>
+                  )}
+                  <Text fontSize="sm">
+                    {t("ModpackUpgrade.installDetails")}
+                  </Text>
+                  <Checkbox
+                    isChecked={copySaves}
+                    isDisabled={isBtnLoading || preparingDownload}
+                    onChange={(event) => setCopySaves(event.target.checked)}
+                  >
+                    {t("ModpackUpgrade.copySaves")}
+                  </Checkbox>
+                  {copySaves && (
+                    <Text fontSize="sm">{t("ModpackUpgrade.closeGame")}</Text>
+                  )}
+                </VStack>
+              )}
               {modpackInfoGroup.map((group, index) => (
                 <OptionItemGroup
                   title={group.title}
@@ -581,15 +644,19 @@ const ImportModpackModal: React.FC<ImportModpackModalProps> = ({
             }
             isLoading={isBtnLoading || isPageLoading || preparingDownload}
             isDisabled={
-              isCurseForge && (!canInstall || (!fileStatus && !checkFailed))
+              !canInstall || (isCurseForge && !fileStatus && !checkFailed)
             }
           >
             {t(
-              isCurseForge
-                ? filesReady
-                  ? "ImportModpackModal.curseforge.install"
-                  : "ImportModpackModal.curseforge.downloadAndInstall"
-                : "General.import"
+              upgrade
+                ? isCurseForge && !filesReady
+                  ? "ModpackUpgrade.downloadAndUpgrade"
+                  : "ModpackUpgrade.confirm"
+                : isCurseForge
+                  ? filesReady
+                    ? "ImportModpackModal.curseforge.install"
+                    : "ImportModpackModal.curseforge.downloadAndInstall"
+                  : "General.import"
             )}
           </Button>
         </ModalFooter>

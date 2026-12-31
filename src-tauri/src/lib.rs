@@ -7,6 +7,7 @@ mod launch;
 mod launcher_config;
 mod maintenance;
 mod resource;
+mod startup_storage;
 mod tasks;
 mod utils;
 
@@ -15,6 +16,7 @@ use account::helpers::offline::yggdrasil_server::YggdrasilServer;
 use account::models::AccountInfo;
 use instance::helpers::misc::refresh_and_update_instances;
 use instance::models::misc::Instance;
+use launch::helpers::window_lifecycle::LaunchWindowState;
 use launch::models::LaunchingState;
 use launch::playtime::PlaytimeState;
 use launcher_config::helpers::java::refresh_and_update_javas;
@@ -63,6 +65,7 @@ pub async fn run() {
       .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
         let main_window = app.get_webview_window("main").expect("no main window");
         let _ = main_window.show(); // may hide by launcher_visibility settings
+        let _ = main_window.unminimize();
         // FIXME: this show() seems no use in macOS build mode (ref: https://github.com/tauri-apps/tauri/issues/13400#issuecomment-2866462355).
         let _ = main_window.set_focus();
 
@@ -89,18 +92,25 @@ pub async fn run() {
 
     builder
       .invoke_handler(tauri::generate_handler![
+        instance::campus::installed_campus_client,
         instance::campus::prepare_campus_client,
         instance::campus::retrieve_campus_install,
         instance::campus::cancel_campus_install,
         instance::campus::retrieve_shared_campus_config,
         maintenance::commands::retrieve_maintenance_status,
         maintenance::commands::inspect_campus_modpack,
+        maintenance::commands::inspect_campus_mod,
+        maintenance::commands::preview_campus_hosting,
+        maintenance::commands::check_campus_draft,
+        maintenance::commands::cancel_campus_check,
         maintenance::commands::activate_maintenance_key,
         maintenance::commands::import_maintenance_key,
         maintenance::commands::deactivate_maintenance_mode,
         maintenance::commands::retrieve_campus_draft,
         maintenance::commands::save_campus_draft,
-        maintenance::commands::export_campus_draft,
+        maintenance::commands::retrieve_campus_publisher,
+        maintenance::commands::retrieve_published_campus_draft,
+        maintenance::commands::publish_campus_draft,
         maintenance::commands::apply_campus_preview,
         maintenance::commands::retrieve_campus_preview,
         maintenance::commands::retrieve_community_draft,
@@ -189,6 +199,14 @@ pub async fn run() {
         instance::commands::add_custom_instance_icon,
         instance::commands::retrieve_exportable_file_list,
         instance::commands::export_modpack,
+        #[cfg(target_os = "windows")]
+        launch::commands::is_bedrock_installed,
+        #[cfg(target_os = "windows")]
+        launch::commands::launch_bedrock,
+        #[cfg(target_os = "windows")]
+        launch::commands::list_minecraft_games,
+        #[cfg(target_os = "windows")]
+        launch::commands::launch_minecraft_game,
         launch::commands::select_suitable_jre,
         launch::commands::validate_game_files,
         launch::commands::validate_selected_player,
@@ -250,19 +268,18 @@ pub async fn run() {
 
         // Set the launcher config and other states
         // Also extract assets in `setup_with_app()` if the application is portable
-        let mut launcher_config: LauncherConfig = LauncherConfig::load().unwrap_or_default();
+        let mut launcher_config: LauncherConfig = startup_storage::load();
+        let account_info: AccountInfo = startup_storage::load();
         launcher_config.setup_with_app(app.handle()).unwrap();
-        launcher_config.save().unwrap();
+        startup_storage::save(&launcher_config);
         let auto_purge_launcher_logs = launcher_config.general.advanced.auto_purge_launcher_logs;
         app.manage(Mutex::new(launcher_config));
 
-        let account_info = AccountInfo::load().unwrap_or_default();
-        app.manage(Mutex::new(account_info.clone()));
-        app.manage(maintenance::commands::VerifiedMaintenanceAccounts::default());
-
         // Migrate account info to new format
         // TODO: will be removed after the new migration utils crate implemented
-        account_info.save().unwrap();
+        startup_storage::save(&account_info);
+        app.manage(Mutex::new(account_info));
+        app.manage(maintenance::commands::VerifiedMaintenanceAccounts::default());
 
         let instances: HashMap<String, Instance> = HashMap::new();
         app.manage(Mutex::new(instances));
@@ -286,12 +303,16 @@ pub async fn run() {
 
         let launching_queue = Vec::<LaunchingState>::new();
         app.manage(Mutex::new(launching_queue));
+        app.manage(Mutex::new(LaunchWindowState::default()));
         app.manage(instance::campus::CampusInstallState::default());
         app.manage(instance::helpers::modpack::curseforge::CurseForgeImportState::default());
+        app.manage(resource::helpers::curseforge::PendingPackIndex::default());
 
         app.manage(PlaytimeState::new(
           APP_DATA_DIR.get().unwrap().join("playtime.json"),
         ));
+        #[cfg(target_os = "windows")]
+        launch::helpers::bedrock::watch_playtime(app.handle().clone(), false);
         let app_handle = app.handle().clone();
         tauri::async_runtime::spawn(async move {
           let mut timer = tokio::time::interval(std::time::Duration::from_secs(60));

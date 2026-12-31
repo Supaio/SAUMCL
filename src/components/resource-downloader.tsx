@@ -64,6 +64,7 @@ interface ResourceDownloaderProps {
   initialDownloadSource?: OtherResourceSource;
   curInstance?: InstanceSummary;
   displayInModal?: boolean;
+  upgradeInstanceId?: string;
 }
 
 interface ResourceDownloaderMenuProps {
@@ -81,6 +82,7 @@ interface ResourceDownloaderListProps {
   curInstance?: InstanceSummary;
   hasMore: boolean;
   loadMore: () => void;
+  upgradeInstanceId?: string;
 }
 
 const tagLists: Record<string, any> = {
@@ -147,6 +149,7 @@ const ResourceDownloaderList: React.FC<ResourceDownloaderListProps> = ({
   curInstance,
   hasMore,
   loadMore,
+  upgradeInstanceId,
 }) => {
   const { config } = useLauncherConfig();
   const primaryColor = config.appearance.theme.primaryColor;
@@ -275,6 +278,7 @@ const ResourceDownloaderList: React.FC<ResourceDownloaderListProps> = ({
           isOpen={isOpen}
           onClose={onClose}
           resource={selectedItem}
+          upgradeInstanceId={upgradeInstanceId}
           {...(selectedItem.type !== OtherResourceType.ModPack && {
             curInstanceMajorVersion: curInstance?.majorVersion,
             curInstanceVersion: curInstance?.version,
@@ -295,6 +299,7 @@ const ResourceDownloader: React.FC<ResourceDownloaderProps> = ({
   initialDownloadSource = OtherResourceSource.Modrinth,
   curInstance,
   displayInModal = true,
+  upgradeInstanceId,
 }) => {
   const { t } = useTranslation();
   const { config } = useLauncherConfig();
@@ -643,6 +648,7 @@ const ResourceDownloader: React.FC<ResourceDownloaderProps> = ({
             curInstance={curInstance}
             hasMore={hasMore}
             loadMore={loadMore}
+            upgradeInstanceId={upgradeInstanceId}
           />
         )}
       </Box>

@@ -1,7 +1,42 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::fs;
+use std::io::{self, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+// Write beside the destination so replacement is a single filesystem operation.
+fn replace_json(path: &Path, bytes: &[u8]) -> io::Result<()> {
+  static NEXT_FILE: AtomicU64 = AtomicU64::new(0);
+  // Keep user-managed links intact, as a normal write to this path would.
+  let target = path.is_symlink().then(|| path.canonicalize()).transpose()?;
+  let path = target.as_deref().unwrap_or(path);
+  let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+  fs::create_dir_all(parent)?;
+  let mut options = fs::OpenOptions::new();
+  options.write(true).create_new(true);
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::OpenOptionsExt;
+    options.mode(0o600);
+  }
+  let (temporary, mut file) = loop {
+    let index = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
+    let temporary = parent.join(format!(".saumcl-{}-{index}.tmp", std::process::id()));
+    match options.open(&temporary) {
+      Ok(file) => break (temporary, file),
+      Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+      Err(error) => return Err(error),
+    }
+  };
+  let result = file.write_all(bytes).and_then(|_| file.sync_all());
+  drop(file);
+  let result = result.and_then(|_| fs::rename(&temporary, path));
+  if result.is_err() {
+    let _ = fs::remove_file(temporary);
+  }
+  result
+}
 
 pub trait Storage {
   fn file_path() -> std::path::PathBuf;
@@ -19,12 +54,7 @@ pub trait Storage {
   where
     Self: Serialize,
   {
-    if let Some(parent) = Self::file_path().parent() {
-      fs::create_dir_all(parent)?;
-    }
-    let json_string = serde_json::to_string_pretty(self)?;
-    fs::write(Self::file_path(), json_string)?;
-    Ok(())
+    replace_json(&Self::file_path(), &serde_json::to_vec_pretty(self)?)
   }
 }
 
@@ -106,10 +136,35 @@ mod tests {
     value.save().unwrap();
 
     assert_eq!(StoredValue::load().unwrap(), value);
+    let old = std::fs::File::open(&file_path).unwrap();
+    StoredValue { count: 8 }.save().unwrap();
+    assert_eq!(
+      serde_json::from_reader::<_, StoredValue>(old).unwrap(),
+      value
+    );
+    assert_eq!(StoredValue::load().unwrap().count, 8);
 
     let _ = std::fs::remove_file(&file_path);
     if let Some(parent) = file_path.parent() {
       let _ = std::fs::remove_dir_all(parent);
     }
+  }
+
+  #[test]
+  fn failed_replacement_preserves_destination_and_removes_staging_file() {
+    let parent = std::env::temp_dir().join(format!(
+      "sjmcl-types-storage-test-{}-failed",
+      std::process::id()
+    ));
+    let destination = parent.join("occupied");
+    fs::create_dir_all(&destination).unwrap();
+    fs::write(destination.join("original"), b"unchanged").unwrap();
+    assert!(replace_json(&destination, b"{}").is_err());
+    assert_eq!(
+      fs::read(destination.join("original")).unwrap(),
+      b"unchanged"
+    );
+    assert_eq!(fs::read_dir(&parent).unwrap().count(), 1);
+    fs::remove_dir_all(parent).unwrap();
   }
 }

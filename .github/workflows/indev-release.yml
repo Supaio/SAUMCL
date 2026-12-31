@@ -3,7 +3,7 @@ name: Publish Indev Release
 on:
   push:
     tags:
-      - 'indev-*'
+      - 'v*-indev'
 
 permissions:
   contents: write
@@ -32,16 +32,15 @@ jobs:
             const { execFileSync } = require('node:child_process');
             const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
             if (!/^\d+\.\d+\.\d+-indev$/.test(version)) throw new Error('An Indev version is required');
-            const number = version.slice(0, -'-indev'.length);
-            const tag = `indev-${number}`;
+            const { releaseInfo } = require(`${process.env.GITHUB_WORKSPACE}/scripts/release/gitlab-release.js`);
+            const { tag, title, notes } = releaseInfo(version);
             if (context.ref !== `refs/tags/${tag}`) throw new Error('Tag does not match package version');
-            const notes = `docs/releases/${tag}.md`;
             if (!fs.existsSync(notes)) throw new Error('Release notes are missing');
             const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
             const { owner, repo } = context.repo;
             const runs = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: 'test.yml', head_sha: sha, status: 'success', per_page: 10 });
-            const run = runs.data.workflow_runs.find(value => value.head_sha === sha && value.event === 'push' && value.head_branch === 'codex/saumcl-development');
-            if (!run) throw new Error('This commit has no successful development build');
+            const run = runs.data.workflow_runs.find(value => value.head_sha === sha && value.event === 'push' && ['main', 'codex/saumcl-development'].includes(value.head_branch));
+            if (!run) throw new Error('This commit has no successful build on a trusted branch');
             const result = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id: run.id });
             for (const [key, name] of [['windows', 'SAUMCL.exe'], ['linux', 'SAUMCL']]) {
               const artifact = result.data.artifacts.find(value => value.name === name && !value.expired);
@@ -49,8 +48,9 @@ jobs:
               core.setOutput(`${key}_digest`, artifact.digest);
             }
             core.setOutput('run_id', run.id);
+            core.setOutput('commit', sha);
             core.setOutput('tag', tag);
-            core.setOutput('title', `Indev ${number}`);
+            core.setOutput('title', title);
             core.setOutput('notes', notes);
 
       - name: Download Windows build
@@ -73,6 +73,7 @@ jobs:
         uses: actions/github-script@v8
         env:
           RELEASE_TAG: ${{ steps.verified.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.verified.outputs.commit }}
           RELEASE_TITLE: ${{ steps.verified.outputs.title }}
           RELEASE_NOTES: ${{ steps.verified.outputs.notes }}
           WINDOWS_DIGEST: ${{ steps.verified.outputs.windows_digest }}
@@ -99,8 +100,9 @@ jobs:
               if (!release.draft) throw new Error('This release is already published');
             } catch (error) {
               if (error.status !== 404) throw error;
-              release = (await github.rest.repos.createRelease({ owner, repo, tag_name: process.env.RELEASE_TAG, name: process.env.RELEASE_TITLE, body, draft: true, prerelease: true })).data;
+              release = (await github.rest.repos.createRelease({ owner, repo, tag_name: process.env.RELEASE_TAG, target_commitish: process.env.RELEASE_COMMIT, name: process.env.RELEASE_TITLE, body, draft: true, prerelease: true })).data;
             }
+            if (release.target_commitish !== process.env.RELEASE_COMMIT) throw new Error('Release draft does not match the verified commit');
             for (const name of files) {
               const existing = release.assets.find(asset => asset.name === name);
               if (existing) await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: existing.id });

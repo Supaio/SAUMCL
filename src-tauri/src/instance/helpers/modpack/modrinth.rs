@@ -13,6 +13,7 @@ use tauri::AppHandle;
 use tokio::sync::Semaphore;
 use zip::ZipArchive;
 
+use crate::instance::helpers::modpack::curseforge::safe_component;
 use crate::instance::helpers::modpack::export::{
   ExportModpackOptions, ModpackExportBundle, normalize_mod_loader_version,
 };
@@ -135,6 +136,9 @@ impl ModpackManifest for ModrinthManifest {
           .is_none_or(|env| env.client != "unsupported")
       })
       .map(|file| {
+        if !file.path.split('/').all(safe_component) {
+          return Err(InstanceError::InvalidSourcePath.into());
+        }
         let download_url = file
           .downloads
           .first()

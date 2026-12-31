@@ -7,21 +7,28 @@ import {
   Icon,
   Text,
   VStack,
+  useColorModeValue,
 } from "@chakra-ui/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LuExternalLink, LuGift } from "react-icons/lu";
+import { LuChevronDown, LuExternalLink, LuGift } from "react-icons/lu";
 import { CommonIconButton } from "@/components/common/common-icon-button";
-import { HomeTile } from "@/components/common/home-tile";
 import { useToast } from "@/contexts/toast";
 import { useCommunityFeed } from "@/hooks/use-community-feed";
 import { rewardState, safeCommunityUrl } from "@/utils/community";
 
-const HomeRewardsCard = () => {
+const HomeRewardsCard = ({
+  expanded,
+  onToggle,
+}: {
+  expanded: boolean;
+  onToggle: () => void;
+}) => {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const { feed, loading, failed, preview, stale, refresh } = useCommunityFeed();
+  const hover = useColorModeValue("blackAlpha.50", "whiteAlpha.50");
+  const { feed, loading, failed, stale, refresh } = useCommunityFeed();
   const [now, setNow] = useState(0);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -36,6 +43,7 @@ const HomeRewardsCard = () => {
   const offers = (now ? (feed?.rewards ?? []) : []).filter(
     (offer) => rewardState(offer, now) !== "expired"
   );
+  if (!offers.length) return null;
   const handleOpen = async (url: string) => {
     if (!safeCommunityUrl(url)) return;
     try {
@@ -49,36 +57,172 @@ const HomeRewardsCard = () => {
       ? date
       : new Date(date).toLocaleString(i18n.language);
   return (
-    <HomeTile
-      tileId="home-rewards"
-      title={t("HomeRewardsCard.title")}
-      icon={LuGift}
-      headerExtra={
-        preview ? (
-          <Badge colorScheme="orange">{t("Community.preview")}</Badge>
-        ) : undefined
-      }
-      actions={
-        <CommonIconButton
-          icon="refresh"
-          size="xs"
-          isLoading={loading}
-          onClick={() => void refresh()}
+    <>
+      <Box mx="16px">
+        <Divider />
+      </Box>
+      <Box
+        as="button"
+        type="button"
+        id="home-rewards-toggle"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls="home-rewards-details"
+        w="100%"
+        px="16px"
+        minH="44px"
+        display="flex"
+        alignItems="center"
+        gap="12px"
+        textAlign="left"
+        _hover={{ bg: hover }}
+        _focusVisible={{
+          outline: "2px solid",
+          outlineColor: "blue.400",
+          outlineOffset: "-2px",
+        }}
+      >
+        <Icon
+          as={LuGift}
+          boxSize="17px"
+          color="var(--home-accent)"
+          flexShrink={0}
         />
-      }
-    >
-      <VStack align="stretch" spacing={3}>
-        {!offers.length && (
-          <VStack id="home-rewards-empty" align="flex-start" spacing={2}>
-            <Text fontSize="sm" className="secondary-text">
-              {t(
-                loading
-                  ? "Community.loading"
-                  : failed
-                    ? "Community.loadFailed"
-                    : "HomeRewardsCard.empty"
-              )}
-            </Text>
+        <Text as="span" fontSize="13px" fontWeight="semibold" flexShrink={0}>
+          {t("HomeRewardsCard.title")}
+        </Text>
+        <Text
+          as="span"
+          flex={1}
+          minW={0}
+          isTruncated
+          fontSize="12px"
+          className="secondary-text"
+        >
+          {offers[0].title}
+        </Text>
+        {offers.length > 1 && <Badge colorScheme="blue">{offers.length}</Badge>}
+        <Icon
+          as={LuChevronDown}
+          boxSize="15px"
+          flexShrink={0}
+          className="secondary-text"
+          transform={expanded ? "rotate(180deg)" : undefined}
+        />
+      </Box>
+      {expanded && (
+        <VStack
+          id="home-rewards-details"
+          align="stretch"
+          spacing={3}
+          px="16px"
+          pb={4}
+          lineHeight="short"
+        >
+          {offers.map((offer, index) => {
+            const state = rewardState(offer, now);
+            return (
+              <Box key={offer.id} data-reward-id={offer.id}>
+                {index > 0 && <Divider mb={3} />}
+                <HStack spacing={2} mb={1}>
+                  <Text
+                    flex={1}
+                    minW={0}
+                    fontWeight="bold"
+                    fontSize="sm"
+                    noOfLines={2}
+                    title={offer.title}
+                  >
+                    {offer.title}
+                  </Text>
+                  <Button
+                    size="xs"
+                    colorScheme="blue"
+                    variant="outline"
+                    rightIcon={<LuExternalLink />}
+                    isDisabled={state === "upcoming"}
+                    onClick={() => void handleOpen(offer.claimUrl)}
+                  >
+                    {t(
+                      state === "codeOnly"
+                        ? "HomeRewardsCard.redeem"
+                        : "HomeRewardsCard.claim"
+                    )}
+                  </Button>
+                </HStack>
+                <HStack spacing={2} flexWrap="wrap">
+                  <Badge
+                    colorScheme={
+                      state === "codeOnly"
+                        ? "orange"
+                        : state === "upcoming"
+                          ? "gray"
+                          : "green"
+                    }
+                  >
+                    {t(`HomeRewardsCard.state.${state}`)}
+                  </Badge>
+                  <Badge colorScheme="blue">
+                    {t(`Community.edition.${offer.edition}`)}
+                  </Badge>
+                  <Text fontSize="xs" className="secondary-text">
+                    {t(`Community.kind.${offer.kind}`)}
+                  </Text>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    ml="auto"
+                    onClick={() => void handleOpen(offer.sourceUrl)}
+                  >
+                    {t("HomeRewardsCard.rules")}
+                  </Button>
+                </HStack>
+                <Text
+                  fontSize="xs"
+                  mt={1}
+                  whiteSpace="pre-wrap"
+                  overflowWrap="anywhere"
+                >
+                  {offer.description}
+                </Text>
+                {state === "codeOnly" && (
+                  <Text
+                    color="orange.500"
+                    fontWeight="bold"
+                    fontSize="xs"
+                    mt={1}
+                  >
+                    {t("HomeRewardsCard.codeOnlyHint")}
+                  </Text>
+                )}
+                <VStack align="stretch" spacing={0.5} mt={2}>
+                  {[
+                    ["startsAt", offer.startsAt],
+                    ["earnUntil", offer.earnUntil],
+                    ["redeemUntil", offer.redeemUntil],
+                  ].map(
+                    ([key, date]) =>
+                      date && (
+                        <Text
+                          key={key}
+                          fontSize="xs"
+                          className="secondary-text"
+                        >
+                          {t(`Community.fields.${key}`)}：{displayDate(date)}
+                        </Text>
+                      )
+                  )}
+                  {offer.noEndDate && (
+                    <Text fontSize="xs" className="secondary-text">
+                      {t("HomeRewardsCard.noEndDate")}
+                    </Text>
+                  )}
+                </VStack>
+              </Box>
+            );
+          })}
+
+          <HStack justify="space-between">
             <Button
               size="xs"
               variant="ghost"
@@ -89,105 +233,24 @@ const HomeRewardsCard = () => {
             >
               {t("HomeRewardsCard.officialNews")}
             </Button>
-          </VStack>
-        )}
-        {offers.map((offer, index) => {
-          const state = rewardState(offer, now);
-          return (
-            <Box key={offer.id} data-reward-id={offer.id}>
-              {index > 0 && <Divider mb={3} />}
-              <HStack spacing={2} mb={1} flexWrap="wrap">
-                <Badge
-                  colorScheme={
-                    state === "codeOnly"
-                      ? "orange"
-                      : state === "upcoming"
-                        ? "gray"
-                        : "green"
-                  }
-                >
-                  {t(`HomeRewardsCard.state.${state}`)}
-                </Badge>
-                <Badge colorScheme="blue">
-                  {t(`Community.edition.${offer.edition}`)}
-                </Badge>
-                <Text fontSize="xs" className="secondary-text">
-                  {t(`Community.kind.${offer.kind}`)}
-                </Text>
-              </HStack>
-              <Text fontWeight="bold" fontSize="sm" overflowWrap="anywhere">
-                {offer.title}
-              </Text>
-              <HStack mt={2} spacing={2} flexWrap="wrap">
-                <Button
-                  size="xs"
-                  colorScheme="blue"
-                  variant="outline"
-                  rightIcon={<LuExternalLink />}
-                  isDisabled={state === "upcoming"}
-                  onClick={() => void handleOpen(offer.claimUrl)}
-                >
-                  {t(
-                    state === "codeOnly"
-                      ? "HomeRewardsCard.redeem"
-                      : "HomeRewardsCard.claim"
-                  )}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => void handleOpen(offer.sourceUrl)}
-                >
-                  {t("HomeRewardsCard.rules")}
-                </Button>
-              </HStack>
-              <Text
-                fontSize="xs"
-                mt={1}
-                whiteSpace="pre-wrap"
-                overflowWrap="anywhere"
-              >
-                {offer.description}
-              </Text>
-              {state === "codeOnly" && (
-                <Text color="orange.500" fontWeight="bold" fontSize="xs" mt={1}>
-                  {t("HomeRewardsCard.codeOnlyHint")}
-                </Text>
-              )}
-              <VStack align="stretch" spacing={0.5} mt={2}>
-                {[
-                  ["startsAt", offer.startsAt],
-                  ["earnUntil", offer.earnUntil],
-                  ["redeemUntil", offer.redeemUntil],
-                ].map(
-                  ([key, date]) =>
-                    date && (
-                      <Text key={key} fontSize="xs" className="secondary-text">
-                        {t(`Community.fields.${key}`)}：{displayDate(date)}
-                      </Text>
-                    )
-                )}
-                {offer.noEndDate && (
-                  <Text fontSize="xs" className="secondary-text">
-                    {t("HomeRewardsCard.noEndDate")}
-                  </Text>
-                )}
-              </VStack>
-            </Box>
-          );
-        })}
-        {offers.length > 0 && (
+            <CommonIconButton
+              icon="refresh"
+              size="xs"
+              isLoading={loading}
+              onClick={() => void refresh()}
+            />
+          </HStack>
           <Text fontSize="xs" className="secondary-text">
             {t("HomeRewardsCard.rulesHint")}
           </Text>
-        )}
-        {(failed || stale) && feed && (
-          <Text fontSize="xs" color="orange.400">
-            {t("Community.stale")}
-          </Text>
-        )}
-      </VStack>
-    </HomeTile>
+          {(failed || stale) && feed && (
+            <Text fontSize="xs" color="orange.400">
+              {t("Community.stale")}
+            </Text>
+          )}
+        </VStack>
+      )}
+    </>
   );
 };
 

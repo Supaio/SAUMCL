@@ -17,6 +17,16 @@ function versionLabel(version) {
   return `Indev ${match[2] ? "GL " : ""}${match[1].replace(/\.0$/, "")}`;
 }
 
+function releaseInfo(version) {
+  const title = versionLabel(version);
+  const prefix = version.endsWith(".gl") ? "indev-gl" : "indev";
+  return {
+    title,
+    tag: `v${version}`,
+    notes: `docs/releases/${prefix}-${version.split("-")[0]}.md`,
+  };
+}
+
 const textHash = (text) =>
   crypto.createHash("sha256").update(text).digest("hex");
 const normalizeNotes = (text) => text.replace(/\r\n/g, "\n").trimEnd();
@@ -37,7 +47,7 @@ function validateManifest(manifest, version, commit) {
 }
 
 function buildGitlabFeed(version, notes, manifests, commit, publishedAt) {
-  versionLabel(version);
+  const { tag } = releaseInfo(version);
   if (
     manifests.length !== 2 ||
     new Set(manifests.map((file) => file.name)).size !== 2
@@ -46,7 +56,7 @@ function buildGitlabFeed(version, notes, manifests, commit, publishedAt) {
   }
   return [
     {
-      tag_name: `v${version}`,
+      tag_name: tag,
       draft: false,
       prerelease: false,
       body: normalizeNotes(notes),
@@ -65,7 +75,7 @@ function buildGitlabFeed(version, notes, manifests, commit, publishedAt) {
 }
 
 function githubMirrorAssets(release, version, notes, commit) {
-  const tag = `v${version}`;
+  const { tag } = releaseInfo(version);
   if (
     release.tag_name !== tag ||
     release.target_commitish !== commit ||
@@ -106,7 +116,7 @@ async function main() {
   const version = JSON.parse(
     fs.readFileSync(path.join(ROOT, "package.json"), "utf8")
   ).version;
-  const title = versionLabel(version);
+  const { title, tag, notes: notesFile } = releaseInfo(version);
   const commit = process.env.CI_COMMIT_SHA;
   if (
     process.env.CI_PROJECT_ID !== PROJECT_ID ||
@@ -120,9 +130,7 @@ async function main() {
   }
   const artifacts = path.join(ROOT, "artifacts");
   fs.mkdirSync(artifacts, { recursive: true });
-  const number = version.split("-")[0];
-  const notesName = `${version.endsWith(".gl") ? "indev-gl" : "indev"}-${number}.md`;
-  const notesPath = path.join(ROOT, "docs/releases", notesName);
+  const notesPath = path.join(ROOT, notesFile);
   const notes = normalizeNotes(
     process.env.SAUMCL_RELEASE_NOTES || fs.readFileSync(notesPath, "utf8")
   );
@@ -181,7 +189,7 @@ async function main() {
 
   async function mirrorGithubBuild() {
     const response = await fetch(
-      `https://api.github.com/repos/${GITHUB_PROJECT}/releases/tags/v${version}`,
+      `https://api.github.com/repos/${GITHUB_PROJECT}/releases/tags/${tag}`,
       {
         signal: AbortSignal.timeout(60000),
         redirect: "error",
@@ -321,7 +329,7 @@ async function main() {
     const names = [...PLATFORM_FILES, "SHA256SUMS.txt", "updates.json"];
     const body = {
       name: title,
-      tag_name: `v${version}`,
+      tag_name: tag,
       ref: commit,
       description: notes,
       assets: {
@@ -341,16 +349,16 @@ async function main() {
     const release = await response.json();
     if (
       release.name !== title ||
-      release.tag_name !== `v${version}` ||
+      release.tag_name !== tag ||
       normalizeNotes(release.description) !== notes ||
       release.assets?.links?.length !== 4
     ) {
       throw new Error("Release verification failed");
     }
     const feed = await publicJson("updates.json");
-    if (feed[0]?.body !== notes || feed[0]?.tag_name !== `v${version}`)
+    if (feed[0]?.body !== notes || feed[0]?.tag_name !== tag)
       throw new Error("Published update feed verification failed");
-    console.log(`Published ${title}: ${PROJECT_URL}/-/releases/v${version}`);
+    console.log(`Published ${title}: ${PROJECT_URL}/-/releases/${tag}`);
     return;
   }
   throw new Error(
@@ -368,6 +376,7 @@ module.exports = {
   buildGitlabFeed,
   githubMirrorAssets,
   normalizeNotes,
+  releaseInfo,
   textHash,
   validateManifest,
   versionLabel,

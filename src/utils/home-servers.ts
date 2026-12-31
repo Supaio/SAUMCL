@@ -4,7 +4,86 @@ import type {
   InstanceServers,
 } from "@/models/home-servers";
 import type { InstanceSummary } from "@/models/instance/misc";
-import type { CampusDraft } from "@/models/maintenance";
+import type {
+  CampusClient,
+  CampusDraft,
+  CampusMod,
+} from "@/models/maintenance";
+
+export function newCampusClient(): CampusClient {
+  return {
+    source: "direct",
+    name: "",
+    projectId: null,
+    fileId: null,
+    preload: true,
+    includedMods: [],
+    extraMods: [],
+  };
+}
+
+export function hasCampusPack(profile?: CampusDraft): boolean {
+  return (
+    !!profile?.modpackUrl.trim() ||
+    (profile?.client?.source === "local" && !!profile.modpackSha256)
+  );
+}
+
+export function hasLocalFiles(profile: CampusDraft): boolean {
+  return (
+    profile.client?.source === "local" ||
+    !!profile.client?.extraMods.some((mod) => !mod.url)
+  );
+}
+
+export function campusModSource(value: string, fileName: string) {
+  if (!/^(?![. ])[^\u0000-\u001f\u007f\\/:<>"|?*]+\.jar$/i.test(fileName))
+    return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port)
+      return null;
+    if (
+      url.hostname === "cdn.modrinth.com" &&
+      /^\/data\/.*\.jar$/i.test(url.pathname)
+    )
+      return "Modrinth";
+    const file = /^\/files\/\d+\/\d{1,3}\/([^/]+)$/.exec(url.pathname);
+    if (
+      /^(edge|mediafilez|media)\.forgecdn\.net$/.test(url.hostname) &&
+      !url.search &&
+      !url.hash &&
+      file &&
+      decodeURIComponent(file[1]) === fileName
+    )
+      return "CurseForge";
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function campusModConflict(client: CampusClient, item: CampusMod) {
+  const file = item.fileName.toLowerCase();
+  if (client.includedMods.some((name) => name.toLowerCase() === file))
+    return "inPack";
+  if (
+    client.extraMods.some(
+      (mod) =>
+        mod.fileName.toLowerCase() === file ||
+        mod.sha1.toLowerCase() === item.sha1.toLowerCase() ||
+        mod.name.toLowerCase() === item.name.toLowerCase()
+    )
+  )
+    return "duplicate";
+  return null;
+}
+
+function extraIdentity(profile: CampusDraft) {
+  return (profile.client?.extraMods ?? [])
+    .map((mod) => JSON.stringify([mod.fileName, mod.sha1.toLowerCase()]))
+    .sort();
+}
 
 export const CAMPUS_OFFLINE_END_MS = 48 * 60 * 60 * 1000;
 export const normalizeServerAddress = (address: string) =>
@@ -20,6 +99,7 @@ export function campusInstanceKey(profile: CampusDraft): string {
     profile.modpackVersion.trim(),
     profile.modpackSha256?.toLowerCase() ?? "",
     profile.modpackUrl.trim(),
+    ...extraIdentity(profile),
   ]);
 }
 
@@ -39,6 +119,7 @@ export function campusInstanceCandidates(
   const modpackVersion = profile.modpackVersion.trim();
   return instances.filter(
     (instance) =>
+      instance.modLoader.status === "Installed" &&
       (!version || instance.version === version) &&
       loaders[profile.loader].includes(instance.modLoader.loaderType) &&
       (profile.loader === "none" ||
@@ -58,6 +139,40 @@ export function selectCampusInstance(
     candidates.find(({ id }) => id === selectedId) ||
     (candidates.length === 1 ? candidates[0] : undefined)
   );
+}
+
+export function canPreloadCampus(profile: CampusDraft): boolean {
+  return (
+    profile.maintenance &&
+    profile.roundState !== "ended" &&
+    profile.client?.preload !== false &&
+    hasCampusPack(profile) &&
+    !!profile.modpackVersion.trim()
+  );
+}
+
+export function campusJoinBlock(
+  profile: CampusDraft,
+  {
+    ended,
+    loading,
+    current,
+    candidates,
+  }: {
+    ended: boolean;
+    loading: boolean;
+    current?: InstanceSummary;
+    candidates: InstanceSummary[];
+  }
+): string | null {
+  if (ended || profile.roundState === "ended") return "status.ended";
+  if (profile.maintenance) return "maintenance";
+  if (!profile.serverAddress.trim()) return "addressPending";
+  if (loading) return "loading";
+  if (hasCampusPack(profile))
+    return profile.modpackVersion.trim() ? null : "packVersionRequired";
+  if (current) return null;
+  return candidates.length ? "chooseCampusInstance" : "noCampusInstance";
 }
 
 export function parseCampusProfile(value: unknown): CampusDraft | null {
@@ -91,6 +206,28 @@ export function parseCampusProfile(value: unknown): CampusDraft | null {
   const roundState = input.roundState ?? "auto";
   const offlineSince = input.offlineSince ?? null;
   const modpackSha256 = input.modpackSha256 ?? "";
+  const client = input.client as CampusClient | undefined;
+  if (
+    client !== undefined &&
+    (!client ||
+      !["curseforge", "modrinth", "direct"].includes(client.source) ||
+      typeof client.name !== "string" ||
+      typeof client.preload !== "boolean" ||
+      !Array.isArray(client.includedMods) ||
+      !client.includedMods.every((name) => typeof name === "string") ||
+      !Array.isArray(client.extraMods) ||
+      !client.extraMods.every(
+        (mod) =>
+          mod &&
+          typeof mod.name === "string" &&
+          typeof mod.fileName === "string" &&
+          typeof mod.url === "string" &&
+          campusModSource(mod.url, mod.fileName) !== null &&
+          typeof mod.sha1 === "string" &&
+          /^[a-f\d]{40}$/i.test(mod.sha1)
+      ))
+  )
+    return null;
   if (
     !roundValid(currentRound) ||
     !roundValid(nextRound) ||
@@ -113,6 +250,7 @@ export function parseCampusProfile(value: unknown): CampusDraft | null {
     roundState,
     offlineSince,
     modpackSha256,
+    ...(client && { client }),
   } as CampusDraft;
 }
 
@@ -126,6 +264,7 @@ export function campusClientIdentity(profile: CampusDraft): string {
     profile.modpackVersion.trim(),
     hash ? "" : profile.modpackUrl.trim(),
     hash,
+    ...extraIdentity(profile),
   ]);
 }
 

@@ -4,7 +4,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
 
-use crate::maintenance::storage::CampusDraft;
+use crate::maintenance::storage::{CampusDraft, CampusRoundState};
 
 pub const PENDING_FILE: &str = ".saumcl-campus-pending";
 pub const READY_FILE: &str = ".saumcl-campus.json";
@@ -19,9 +19,38 @@ pub struct CampusReceipt {
   pub archive_sha256: String,
 }
 
+pub fn can_prepare_client(profile: &CampusDraft, preload_only: bool) -> bool {
+  if matches!(profile.round_state, CampusRoundState::Ended) {
+    return false;
+  }
+  if preload_only {
+    profile.maintenance
+      && profile.has_pack()
+      && profile.client.as_ref().is_none_or(|client| client.preload)
+      && !profile.modpack_version.trim().is_empty()
+  } else {
+    !profile.maintenance && !profile.server_address.trim().is_empty()
+  }
+}
+
 // An address or announcement change must not redownload the client. A new
 // round, client version or content hash must never silently reuse an old pack.
 pub fn client_key(profile: &CampusDraft) -> String {
+  let base = archive_key(profile);
+  if profile.extra_mods().is_empty() {
+    return base;
+  }
+  let mut files: Vec<_> = profile
+    .extra_mods()
+    .iter()
+    .map(|item| (item.file_name.as_str(), item.sha1.to_ascii_lowercase()))
+    .collect();
+  files.sort_unstable();
+  let identity = serde_json::to_vec(&(base, files)).unwrap();
+  format!("{:x}", Sha256::digest(identity))
+}
+
+pub fn archive_key(profile: &CampusDraft) -> String {
   let hash = profile.modpack_sha256.to_ascii_lowercase();
   let identity = serde_json::to_vec(&(
     profile.current_round,
@@ -151,6 +180,48 @@ pub fn validate_archive(path: &Path) -> Result<(), String> {
     }
   }
   Ok(())
+}
+
+// Inspect only client-side mods. Never extract an archive just to build its list.
+pub fn archive_mods(path: &Path) -> Result<Vec<String>, String> {
+  let mut archive = zip::ZipArchive::new(File::open(path).map_err(|_| "PACK_READ_FAILED")?)
+    .map_err(|_| "PACK_FORMAT_UNSUPPORTED")?;
+  let mut names = Vec::new();
+  let mut prefixes = vec!["overrides/".to_string(), "client-overrides/".to_string()];
+  for manifest in ["modrinth.index.json", "manifest.json"] {
+    if let Ok(file) = archive.by_name(manifest) {
+      let Ok(data) = serde_json::from_reader::<_, serde_json::Value>(file.take(4 * 1024 * 1024))
+      else {
+        continue;
+      };
+      if let Some(dir) = data["overrides"].as_str() {
+        prefixes.push(format!("{}/", dir.trim_end_matches('/')));
+      }
+      if let Some(files) = data["files"].as_array() {
+        for item in files {
+          if item["env"]["client"] != "unsupported"
+            && let Some(name) = item["path"].as_str().and_then(|p| p.strip_prefix("mods/"))
+            && name.to_ascii_lowercase().ends_with(".jar")
+          {
+            names.push(name.to_string());
+          }
+        }
+      }
+    }
+  }
+  for index in 0..archive.len() {
+    let entry = archive.by_index(index).map_err(|_| "PACK_READ_FAILED")?;
+    let path = entry.name().map_err(|_| "PACK_READ_FAILED")?;
+    if let Some((root, name)) = path.rsplit_once("mods/")
+      && (prefixes.iter().any(|prefix| prefix == root) || root.ends_with(".minecraft/"))
+      && name.to_ascii_lowercase().ends_with(".jar")
+    {
+      names.push(name.to_string());
+    }
+  }
+  names.sort_by_cached_key(|s| s.to_lowercase());
+  names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+  Ok(names)
 }
 
 pub fn read_receipt(root: &Path) -> Option<CampusReceipt> {

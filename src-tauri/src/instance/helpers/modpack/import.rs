@@ -7,7 +7,7 @@ use std::path::Path;
 use tauri::AppHandle;
 use zip::ZipArchive;
 
-use crate::instance::helpers::modpack::curseforge::CurseForgeManifest;
+use crate::instance::helpers::modpack::curseforge::{CurseForgeManifest, safe_component};
 use crate::instance::helpers::modpack::modrinth::ModrinthManifest;
 use crate::instance::helpers::modpack::multimc::MultiMcManifest;
 use crate::instance::models::misc::{InstanceError, ModLoader, ModLoaderType};
@@ -136,6 +136,12 @@ pub fn extract_overrides(file: &File, instance_path: &Path) -> SJMCLResult<()> {
       let outpath = if path.starts_with(&overrides_path) {
         // Remove "{overrides}/" prefix and join with instance path
         let relative_path = path.strip_prefix(&overrides_path).unwrap();
+        if !relative_path
+          .iter()
+          .all(|part| part.to_str().is_some_and(safe_component))
+        {
+          return Err(InstanceError::InvalidSourcePath.into());
+        }
         instance_path.join(relative_path)
       } else {
         continue;

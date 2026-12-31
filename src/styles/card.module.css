@@ -12,6 +12,42 @@
   background-color: rgba(0, 0, 0, 0.83) !important;
 }
 
+.card-back[data-home-tile] {
+  --home-accent: var(--chakra-colors-blue-400);
+  --home-day-medium: var(--chakra-colors-blue-400);
+  --home-day-high: var(--chakra-colors-blue-500);
+  --home-day-high-text: white;
+}
+
+:global([data-theme="dark"] [data-launch-interface="a"])
+  .card-back[data-home-tile] {
+  --home-accent: #bfdeff;
+  --home-day-low: rgb(117 179 236 / 19%);
+  --home-day-medium: #3c658a;
+  --home-day-high: #9ec9ef;
+  --home-day-high-text: #122f49;
+  color: #f6faff;
+  background-color: rgb(24 38 58 / 67%) !important;
+  backdrop-filter: blur(24px) brightness(0.82);
+  box-shadow:
+    inset 0 0 0 1px rgb(223 239 255 / 16%),
+    0 3px 12px rgb(9 20 36 / 14%);
+}
+
+:global([data-theme="dark"] [data-launch-interface="a"])
+  .card-back[data-home-tile]
+  :global(.secondary-text) {
+  color: #d9e5f3;
+}
+
+:global([data-theme="dark"] [data-launch-interface="a"])
+  .card-back[data-home-tile]
+  :global(#campus-server-button):disabled {
+  background: rgb(219 234 255 / 10%);
+  color: #c4d2e1;
+  opacity: 1;
+}
+
 :global([data-theme="dark"]) .card-front {
   background-color: #2e2e2e !important;
 }

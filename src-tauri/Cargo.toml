@@ -13,13 +13,14 @@ members = ["crates/sjmcl-macros", "crates/sjmcl-types"]
 resolver = "3"
 
 [workspace.package]
-version = "19.4.0-indev"
+version = "19.5.0-indev"
 edition = "2024"
 rust-version = "1.98.1"
 
 [workspace.dependencies]
 async-speed-limit = "0.4.2"
 async-trait = "0.1.89"
+aws-lc-rs = "1.18.2"
 axum = "0.8.6"
 base64 = "0.22.1"
 cafebabe = "0.8.1"
@@ -121,6 +122,14 @@ winapi = { version = "0.3", features = [
   "winuser",
   "windef",
 ] }
+windows = { version = "0.61.3", features = [
+  "ApplicationModel_Core",
+  "Management_Deployment",
+  "Win32_Storage_Packaging_Appx",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Threading",
+] }
 winreg = "0.55.0"
 zip = { version = "9.0.0", default-features = false, features = [
   "deflate",
@@ -162,6 +171,7 @@ expat-sys = { git = "https://github.com/SJMC-dev/libexpat.git" }
 [dependencies]
 async-speed-limit.workspace = true
 async-trait.workspace = true
+aws-lc-rs.workspace = true
 axum.workspace = true
 base64.workspace = true
 cafebabe.workspace = true
@@ -230,6 +240,7 @@ zip.workspace = true
 [target."cfg(windows)".dependencies]
 tauri-plugin-decorum.workspace = true
 winapi.workspace = true
+windows.workspace = true
 winreg.workspace = true
 
 [target."cfg(target_os = \"macos\")".dependencies]

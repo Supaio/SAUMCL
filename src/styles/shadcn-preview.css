@@ -1,6 +1,7 @@
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" prefix(tw) source(none);
 @source "../components/ui";
+@source "../components/bedrock-launch-button.tsx";
 @source "../components/launch-interface-b.tsx";
 @source "../layouts/application-frame.tsx";
 
@@ -91,6 +92,7 @@ body.chakra-ui-dark[data-saumcl-interface="b"] {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  overflow-y: auto;
   padding: 24px 14px 18px;
   border-right: 1px solid var(--sp-border);
   background: var(--sp-card);
@@ -276,13 +278,13 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
 .sp-hero {
   position: relative;
   display: flex;
-  flex: 0 0 clamp(140px, 19vh, 200px);
+  flex: 0 0 clamp(104px, 14vh, 156px);
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
   overflow: hidden;
-  padding: 24px 28px;
+  padding: 12px 24px;
   border: 0;
   background-color: #346a91;
   background-image:
@@ -303,11 +305,6 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
   letter-spacing: -1px;
 }
 
-.sp-hero p {
-  color: #dce7f4;
-  font-size: 12px;
-}
-
 .sp-hero #home-date-quote {
   padding: 0;
   align-self: center;
@@ -326,22 +323,6 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
   max-width: 260px;
   margin-left: auto;
   font-size: 11px;
-}
-
-.sp-section-title {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sp-section-title span {
-  color: var(--sp-muted);
-  font-size: 11px;
-  font-weight: 400;
 }
 
 .sp-tiles {
@@ -371,6 +352,7 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
   display: flex;
   flex: 0 0 auto;
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
@@ -403,6 +385,12 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
   margin-top: 2px;
   color: var(--sp-muted);
   font-size: 11px;
+}
+
+.sp-instance-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 
 .sp-instance-select {
@@ -467,12 +455,7 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
     padding: 18px 16px;
   }
   .sp-launch-bar {
-    flex-wrap: wrap;
     gap: 12px;
-  }
-  .sp-instance-actions {
-    justify-content: flex-end;
-    margin-left: auto;
   }
 }
 
@@ -482,8 +465,8 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
     padding: 14px 20px;
   }
   .sp-hero {
-    flex-basis: 126px;
-    padding: 16px 24px;
+    flex-basis: 82px;
+    padding: 8px 20px;
   }
   .sp-hero h1 {
     margin-top: 8px;
@@ -495,5 +478,58 @@ body[data-saumcl-interface="b"] ::-webkit-scrollbar-thumb {
   .sp-launch-bar {
     min-height: 70px;
     padding: 12px 16px;
+  }
+}
+
+@media (max-width: 780px) {
+  .sp-launch-bar:has(.sp-bedrock-button) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sp-instance-actions:has(.sp-bedrock-button) {
+    display: contents;
+  }
+  .sp-launch-bar:has(.sp-bedrock-button) .sp-account,
+  .sp-launch-bar:has(.sp-bedrock-button) .sp-account > div:has(strong) {
+    min-width: 0;
+  }
+  .sp-bedrock-button ~ .sp-instance-select {
+    width: 100%;
+  }
+}
+
+@media (max-height: 500px) {
+  .sp-sidebar {
+    gap: 10px;
+    padding-block: 10px;
+  }
+  .sp-nav {
+    gap: 3px;
+  }
+  .sp-workspace {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .sp-hero {
+    flex-basis: 62px;
+    gap: 10px;
+    padding: 6px 14px;
+  }
+  .sp-hero [data-slot="badge"] {
+    display: none;
+  }
+  .sp-hero h1 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .sp-hero #home-date-quote {
+    width: auto;
+  }
+  .sp-hero #home-current-date {
+    font-size: 16px;
+  }
+  .sp-launch-bar {
+    gap: 6px;
+    padding: 6px 10px;
   }
 }

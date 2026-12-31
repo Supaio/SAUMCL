@@ -103,19 +103,45 @@ pub struct LaunchCommand {
   pub args: Vec<String>,
 }
 
+// Some modded version manifests omit the vanilla multiplayer argument template.
+fn add_server_arguments(args: &mut Vec<String>, start: usize, address: &str, modern: bool) {
+  let address = address.trim();
+  if address.is_empty()
+    || args[start..].iter().any(|arg| {
+      matches!(
+        arg.split('=').next(),
+        Some("--quickPlayMultiplayer" | "--quickPlaySingleplayer" | "--server")
+      )
+    })
+  {
+    return;
+  }
+  if modern {
+    args.extend(["--quickPlayMultiplayer".into(), address.into()]);
+  } else if let Ok(server) = address.parse::<lite_mc_ping::ServerAddress>() {
+    let port = server.effective_port().to_string();
+    args.extend(["--server".into(), server.host, "--port".into(), port]);
+  }
+}
+
 pub async fn generate_launch_command(
   app: &AppHandle,
+  launching_id: u64,
   quick_play_singleplayer: Option<String>,
   quick_play_multiplayer: Option<String>,
 ) -> SJMCLResult<LaunchCommand> {
-  let launcher_config = { app.state::<Mutex<LauncherConfig>>().lock()?.clone() };
-  let launching_queue = { app.state::<Mutex<Vec<LaunchingState>>>().lock()?.clone() };
-
-  let LauncherConfig { basic_info, .. } = launcher_config;
-  let launching = launching_queue
-    .last()
-    .ok_or(LaunchError::LaunchingStateNotFound)?
+  let basic_info = app
+    .state::<Mutex<LauncherConfig>>()
+    .lock()?
+    .basic_info
     .clone();
+  let launching = app
+    .state::<Mutex<Vec<LaunchingState>>>()
+    .lock()?
+    .iter()
+    .find(|state| state.id == launching_id)
+    .cloned()
+    .ok_or(LaunchError::LaunchingStateNotFound)?;
   let LaunchingState {
     selected_java,
     selected_instance,
@@ -124,10 +150,7 @@ pub async fn generate_launch_command(
     auth_server_meta,
     ..
   } = launching;
-  let selected_player = launching
-    .selected_player
-    .clone()
-    .ok_or(AccountError::NotFound)?;
+  let selected_player = launching.selected_player.ok_or(AccountError::NotFound)?;
   let client_jar_path = selected_instance
     .version_path
     .join(format!("{}.jar", selected_instance.name))
@@ -477,6 +500,7 @@ pub async fn generate_launch_command(
       .clone(),
   );
 
+  let game_args_start = cmd.len();
   if let Some(client_args) = &client_info.arguments {
     let client_game_args = client_args.to_game_arguments(&launch_feature)?;
     cmd.extend(replace_arguments(client_game_args, &game_map));
@@ -485,20 +509,6 @@ pub async fn generate_launch_command(
     cmd.extend(replace_arguments(client_game_args, &game_map));
   } else {
     return Err(InstanceError::ClientJsonParseError.into());
-  }
-
-  // quick into server (for old version)
-  if !quickplay_server_url.is_empty()
-    && compare_game_versions(app, &selected_instance.version, "23w14a", false)
-      .await
-      .is_lt()
-  {
-    let (host, port) = quickplay_server_url
-      .split_once(':')
-      .map(|(h, p)| (h.to_string(), p.to_string()))
-      .unwrap_or((quickplay_server_url.clone(), "25565".to_string()));
-
-    cmd.extend(["--server".into(), host, "--port".into(), port]);
   }
 
   // fullscreen
@@ -538,6 +548,13 @@ pub async fn generate_launch_command(
     }
   }
 
+  if !has_quickplay_single && !quickplay_server_url.is_empty() {
+    let modern = !compare_game_versions(app, &selected_instance.version, "23w14a", false)
+      .await
+      .is_lt();
+    add_server_arguments(&mut cmd, game_args_start, &quickplay_server_url, modern);
+  }
+
   Ok(LaunchCommand {
     class_paths,
     args: cmd,
@@ -575,5 +592,37 @@ pub fn export_full_launch_command(
   cfg_select! {
     windows => format!("set CLASSPATH=\"{}\" && {}", classpath_str, java_cmd),
     _ => format!("CLASSPATH=\"{}\" {}", classpath_str, java_cmd),
+  }
+}
+
+#[cfg(test)]
+mod server_join_tests {
+  use crate::launch::helpers::command_generator::add_server_arguments;
+
+  #[test]
+  fn modded_clients_get_exactly_one_quick_play_target() {
+    let mut args = vec!["--server".into(), "MainClass".into()];
+    add_server_arguments(&mut args, 2, "mc.example.org:25580", true);
+    add_server_arguments(&mut args, 2, "mc.example.org:25580", true);
+    assert_eq!(
+      &args[2..],
+      ["--quickPlayMultiplayer", "mc.example.org:25580"]
+    );
+    let mut single = vec!["--quickPlaySingleplayer".into(), "World".into()];
+    add_server_arguments(&mut single, 0, "mc.example.org", true);
+    assert_eq!(single.len(), 2);
+  }
+
+  #[test]
+  fn legacy_clients_use_separate_host_and_port() {
+    for (address, host, port) in [
+      ("mc.example.org", "mc.example.org", "25565"),
+      ("mc.example.org:25580", "mc.example.org", "25580"),
+      ("[::1]:25580", "::1", "25580"),
+    ] {
+      let mut args = Vec::new();
+      add_server_arguments(&mut args, 0, address, false);
+      assert_eq!(args, ["--server", host, "--port", port]);
+    }
   }
 }

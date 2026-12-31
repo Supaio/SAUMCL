@@ -35,6 +35,12 @@ use crate::launcher_config::models::{LauncherConfig, ProxyType};
 /// let client = build_sjmcl_client(&app, true);
 /// ```
 pub fn build_sjmcl_client(app: &AppHandle, use_proxy: bool) -> Client {
+  sjmcl_client_builder(app, use_proxy)
+    .build()
+    .unwrap_or_else(|_| Client::new())
+}
+
+pub(crate) fn sjmcl_client_builder(app: &AppHandle, use_proxy: bool) -> ClientBuilder {
   let mut builder = ClientBuilder::new()
     .timeout(Duration::from_secs(10))
     .tcp_keepalive(Duration::from_secs(10));
@@ -62,7 +68,7 @@ pub fn build_sjmcl_client(app: &AppHandle, use_proxy: bool) -> Client {
     }
   }
 
-  builder.build().unwrap_or_else(|_| Client::new())
+  builder
 }
 
 struct SJMCLRetryableStrategy;

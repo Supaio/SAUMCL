@@ -1,14 +1,12 @@
 import {
   Button,
   Modal,
-  ModalBody,
   ModalCloseButton,
   ModalContent,
   ModalFooter,
   ModalHeader,
   ModalOverlay,
   ModalProps,
-  Text,
 } from "@chakra-ui/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTranslation } from "react-i18next";
@@ -30,11 +28,8 @@ const StarUsModal: React.FC<Omit<ModalProps, "children">> = ({ ...props }) => {
     >
       <ModalOverlay />
       <ModalContent borderRadius="md" overflow="hidden">
-        <ModalHeader>🌟&nbsp;&nbsp;{t("StarUsModal.header.title")}</ModalHeader>
+        <ModalHeader>{t("StarUsModal.header.title")}</ModalHeader>
         <ModalCloseButton />
-        <ModalBody mt={-1}>
-          <Text color="gray.500">{t("StarUsModal.body")}</Text>
-        </ModalBody>
         <ModalFooter>
           <Button variant="ghost" onClick={props.onClose}>
             {t("StarUsModal.button.later")}

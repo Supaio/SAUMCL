@@ -7,6 +7,10 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
 
+// Java sessions use their launch timestamp. Bedrock has one shared retail process.
+#[cfg(any(windows, test))]
+pub(super) const BEDROCK_SESSION_ID: u64 = u64::MAX;
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PlaytimeLedger {
@@ -209,6 +213,18 @@ impl PlaytimeState {
     })
   }
 
+  #[cfg(any(windows, test))]
+  pub(super) fn start_bedrock(&self, now: Instant) -> Result<bool, String> {
+    self.with_tracker(|tracker| {
+      // Do not mark legacy Java history as imported before the instances are loaded.
+      if tracker.sessions.contains_key(&BEDROCK_SESSION_ID) {
+        return Ok(false);
+      }
+      tracker.start(BEDROCK_SESSION_ID, now);
+      Ok(true)
+    })
+  }
+
   pub fn flush(&self) -> Result<(), String> {
     self.with_tracker(|tracker| {
       tracker.checkpoint(Instant::now(), Local::now());
@@ -234,7 +250,7 @@ impl PlaytimeState {
 
 #[cfg(test)]
 mod tests {
-  use crate::launch::playtime::{PlaytimeState, PlaytimeTracker};
+  use crate::launch::playtime::{BEDROCK_SESSION_ID, PlaytimeState, PlaytimeTracker};
   use chrono::{DateTime, Local, NaiveDate};
   use std::fs;
   use std::path::PathBuf;
@@ -368,6 +384,38 @@ mod tests {
     state.finish(1).unwrap();
     assert_eq!(state.snapshot().unwrap().active_sessions, 0);
     assert!(directory.tracker().snapshot().total_seconds >= 3690);
+  }
+
+  #[test]
+  fn bedrock_reactivation_counts_once_and_preserves_java_history() {
+    let directory = TestDirectory::new();
+    let state = PlaytimeState::new(directory.0.join("playtime.json"));
+    let now = Instant::now();
+    assert!(state.start_bedrock(now - Duration::from_secs(90)).unwrap());
+    assert!(!state.start_bedrock(now).unwrap());
+    assert!(state.needs_history());
+    state.import_history(3600).unwrap();
+    assert_eq!(state.snapshot().unwrap().active_sessions, 1);
+    state.finish(BEDROCK_SESSION_ID).unwrap();
+    let saved = directory.tracker().snapshot();
+    assert_eq!(saved.historical_seconds, 3600);
+    assert!((3690..3695).contains(&saved.total_seconds));
+    assert!(saved.daily_seconds.values().sum::<u64>() >= 89);
+    assert_eq!(state.snapshot().unwrap().active_sessions, 0);
+    assert!(state.start_bedrock(Instant::now()).unwrap());
+  }
+
+  #[test]
+  fn ending_bedrock_does_not_end_a_java_session() {
+    let directory = TestDirectory::new();
+    let state = PlaytimeState::new(directory.0.join("playtime.json"));
+    state.start(42, 600, Instant::now()).unwrap();
+    assert!(state.start_bedrock(Instant::now()).unwrap());
+    assert_eq!(state.snapshot().unwrap().active_sessions, 2);
+    state.finish(BEDROCK_SESSION_ID).unwrap();
+    assert_eq!(state.snapshot().unwrap().active_sessions, 1);
+    state.finish(42).unwrap();
+    assert_eq!(state.snapshot().unwrap().active_sessions, 0);
   }
 
   #[test]

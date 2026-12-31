@@ -211,19 +211,14 @@
       }
     },
     "oauthCommon": {
-      "launcherAccountNotice": "Sign in with Microsoft once to use both SAUMCL and Minecraft Java Edition. Maintainers can bind their personal Key after sign-in.",
-      "microsoftApplicationNotice": "Microsoft account sign-in uses the SJMCL OAuth application. The Microsoft authorization page will display the original project's application name.",
+      "microsoftApplicationNotice": "The sign-in page shows SJMCL because SAUMCL uses its sign-in app.",
       "description": {
-        "start": {
-          "3rdparty": "This auth source supports the Yggdrasil Connect Proposal",
-          "microsoft": "Supports Microsoft OAuth 2.0 device authorization grant flow"
-        },
-        "next": "Please click the Continue button and input the code above (already copied)"
+        "next": "Enter the copied code on the sign-in page."
       },
       "button": {
         "start": {
-          "3rdparty": "Start OAuth Login",
-          "microsoft": "Start Microsoft OAuth"
+          "3rdparty": "Sign in on the web",
+          "microsoft": "Sign in with Microsoft"
         },
         "next": "Continue"
       }
@@ -277,7 +272,10 @@
   },
   "AnnouncementBanner": {
     "title": "Community notice",
-    "details": "View notice"
+    "details": "Expand",
+    "collapse": "Collapse",
+    "dismiss": "Hide this notice for this session",
+    "cached": "Cached"
   },
   "AppearanceSettingsPage": {
     "theme": {
@@ -296,7 +294,7 @@
         },
         "useLiquidGlassDesign": {
           "title": "Liquid Glass Effect",
-          "description": "When enabled, parts of the interface will use the 'Liquid Glass' effect, which may impact performance."
+          "description": "May affect performance"
         },
         "headNavStyle": {
           "title": "Sidebar Style",
@@ -307,12 +305,11 @@
           }
         },
         "showHomeGlobe": {
-          "title": "Show Globe",
-          "description": "Show a rotating globe below the date and quote on the home page"
+          "title": "Show Globe"
         },
         "cowSceneCollision": {
           "title": "More realistic cow physics",
-          "description": "When enabled, home page elements interact with cows through physical collisions, and the maximum number of cows adjusts to the available space."
+          "description": "Interface A only. Cows collide with home screen elements. The limit depends on available space."
         }
       }
     },
@@ -371,23 +368,24 @@
   "CampusClientModal": {
     "title": "Preparing the campus client",
     "version": "Client version: {{version}}",
-    "description": "Preparing the modpack, libraries and Java. The game will launch and connect to the campus server when ready. The first download may take a while.",
-    "preserveData": "Updates create a separate instance and keep your previous instance, saves and configuration. Closing this window cancels preparation without launching the game.",
+    "description": "The game will start and join the campus server when ready.",
+    "preloadDescription": "Install the modpack now and join when the server opens.",
+    "preserveData": "Updates keep your old instance and saves. Closing this window cancels setup.",
     "retry": "Retry",
     "continue": "Continue to server",
     "errors": {
       "INVALID_CAMPUS_CONFIG": "Invalid campus configuration. Please contact a maintainer.",
       "CAMPUS_UNAVAILABLE": "The campus server is not open, is under maintenance, or this round has ended.",
-      "INSTALL_BUSY": "Another campus preparation task is still running. Please try again shortly.",
+      "INSTALL_BUSY": "Campus setup is in progress. Try again later.",
       "MISSING_PACK_URL": "A maintainer has not set the modpack download URL.",
       "PACK_VERSION_REQUIRED": "A maintainer has not set the modpack version.",
       "NO_GAME_DIRECTORY": "Please add a writable game directory first.",
-      "PACK_DOWNLOAD_FAILED": "Modpack download failed. Check your network, download proxy and the download URL, then retry.",
+      "PACK_DOWNLOAD_FAILED": "Pack download failed. Check your connection and retry.",
       "PACK_WRITE_FAILED": "Cannot save the modpack. Check disk space and write permissions.",
       "PACK_READ_FAILED": "Cannot read the modpack. Retry or contact a maintainer.",
       "PACK_TOO_LARGE": "The modpack exceeds the installation size limit. Please contact a maintainer.",
-      "PACK_FORMAT_UNSUPPORTED": "Invalid or unsupported modpack. Use a direct link to a Modrinth .mrpack or MultiMC client ZIP.",
-      "PACK_HASH_MISMATCH": "The modpack does not match the configured checksum. Installation stopped; please contact a maintainer.",
+      "PACK_FORMAT_UNSUPPORTED": "Choose a CurseForge, Modrinth or MultiMC client pack.",
+      "PACK_HASH_MISMATCH": "The pack failed verification. Installation stopped. Contact a maintainer.",
       "PACK_UNSAFE_PATH": "The modpack contains an unsafe file path. Installation stopped.",
       "PACK_VERSION_MISMATCH": "The modpack Minecraft or loader version does not match the campus configuration.",
       "VERSION_FETCH_FAILED": "Cannot retrieve Minecraft version information. Check your network and retry.",
@@ -397,10 +395,16 @@
       "PREFERENCES_FAILED": "Cannot copy preferences from the previous instance. That instance has not been modified.",
       "INSTALL_FAILED": "Client installation did not finish. Check disk space, the game directory and download tasks, then retry.",
       "CANCELLED": "Preparation cancelled. The game was not launched.",
-      "CONFIG_CHANGED": "A maintainer updated the campus client configuration. Retry to prepare the new version.",
+      "CONFIG_CHANGED": "The campus client changed. Try again.",
+      "SYNC_FAILED": "Unable to verify the campus configuration. Please retry later.",
       "COW_BLOCKED": "Too many cows to launch. Press Esc to clear them, then continue.",
       "INSTANCE_NOT_READY": "The installed campus instance is not available yet. Please retry.",
-      "UNKNOWN": "Campus client preparation failed. Please try again later."
+      "UNKNOWN": "Campus client preparation failed. Please try again later.",
+      "LOCAL_FILE_MISSING": "Local file missing or damaged. Select it again.",
+      "CURSEFORGE_FILES_MISSING": "Some required CurseForge files are unavailable. Retry or contact a maintainer.",
+      "EXTRA_MOD_FAILED": "An added mod failed to download or verify. Try again.",
+      "EXTRA_MOD_CONFLICT": "An added mod conflicts with an existing file. Installation stopped.",
+      "INVALID_MOD": "Select a valid mod JAR file."
     },
     "phases": {
       "preparing": "Preparing installation",
@@ -411,7 +415,105 @@
       "loader": "Installing mod loader",
       "complete": "Client ready",
       "cancelled": "Cancelled",
-      "failed": "Preparation failed"
+      "failed": "Preparation failed",
+      "resolvingMods": "Preparing required CurseForge files",
+      "extraMods": "Installing additional mods"
+    }
+  },
+  "CampusPack": {
+    "add": "Add mod",
+    "back": "Back",
+    "base": "Base modpack",
+    "checkExtras": "Check the game version and loader, then remove conflicting additions before switching packs.",
+    "chooseFirst": "Select a pack or read its download link to see the list.",
+    "clear": "Remove pack",
+    "clearWarning": "Remove the pack and all added mods from this draft? Installed instances and saves will be kept.",
+    "configDetails": "Configuration details",
+    "count": "{{base}} included · {{extra}} added",
+    "details": "Mod list",
+    "duplicate": "{{name}} has already been added.",
+    "extra": "Server additions",
+    "filter": "Search by mod or file name",
+    "inPack": "The pack already includes {{name}}.",
+    "included": "Included in pack",
+    "inspect": "Read pack",
+    "inspecting": "Reading pack…",
+    "limit": "You can add up to 100 mods.",
+    "local": "Local",
+    "localMod": "Local JAR",
+    "localOnly": "This modpack contains local files and can only be previewed on this device.",
+    "localPack": "Local pack",
+    "lookupFailed": "Could not load results. Check your connection and try again.",
+    "modSearch": "Search {{source}} mods",
+    "more": "Load more",
+    "noExtras": "No additional mods",
+    "noIncluded": "No bundled mods detected",
+    "noResults": "No matching mods or packs",
+    "noVersions": "No compatible versions",
+    "packSearch": "Search modpacks",
+    "preload": "Allow pre-downloads during maintenance",
+    "preloadOff": "Pre-downloads off",
+    "remove": "Remove {{name}}",
+    "search": "Search",
+    "useMod": "Add",
+    "verification": "File verification",
+    "check": {
+      "title": "Modpack integrity check",
+      "pending": "Not checked",
+      "reading": "Reading modpack…",
+      "checking": "Verifying files…",
+      "passed": "Passed · {{total}} checked",
+      "failed": "{{total}} failed",
+      "expired": "Check expired",
+      "notice": "This downloads and verifies the modpack and required client files. It may use significant data.",
+      "start": "Start check",
+      "retry": "Check again",
+      "review": "Review changes",
+      "errors": {
+        "CHECK_BUSY": "Another check is in progress.",
+        "CHECK_RESTRICTED": "Access denied. Select a publicly downloadable version.",
+        "CHECK_MISSING": "File not found. Choose another version or URL.",
+        "CHECK_RATE_LIMIT": "Too many requests. Try again later.",
+        "CHECK_UNAVAILABLE": "Could not confirm a public download for this file. Retry or choose another version.",
+        "PACK_HASH_MISMATCH": "Size or checksum mismatch. Check the file version.",
+        "PACK_DOWNLOAD_FAILED": "Download failed. Check your connection and the URL.",
+        "EXTRA_MOD_CONFLICT": "Duplicate name or content. Check the mod list.",
+        "PACK_FORMAT_UNSUPPORTED": "Invalid modpack format or file metadata.",
+        "INVALID_CAMPUS_CONFIG": "Check the server address, version and mods.",
+        "PACK_VERSION_REQUIRED": "Enter a modpack version.",
+        "CURSEFORGE_FILES_MISSING": "Could not find the exact CurseForge file. Check the modpack version.",
+        "MISSING_PACK_URL": "Select a modpack first."
+      }
+    },
+    "hosting": {
+      "title": "Local hosting test",
+      "unpublished": "Unpublished",
+      "check": "Check files",
+      "upload": "Simulate hosting",
+      "download": "Test pre-download",
+      "restage": "Stage files again",
+      "retry": "Retry",
+      "repeat": "Check again",
+      "summary": "{{total}} files · {{size}} · View checksums",
+      "configId": "Test configuration",
+      "reused": "Reused",
+      "external": "Local files only. Skipped {{total}} online resources.",
+      "running": {
+        "check": "Checking",
+        "upload": "Staging files",
+        "download": "Verifying copies"
+      },
+      "done": {
+        "check": "Files and available space checked",
+        "upload": "Local test configuration created",
+        "download": "Pre-downloaded copies verified"
+      }
+    },
+    "sources": {
+      "direct": "Direct link",
+      "local": "Local",
+      "modrinth": "Modrinth",
+      "curseforge": "CurseForge"
     }
   },
   "ChangeLoaderModal": {
@@ -467,7 +569,7 @@
     }
   },
   "ComingSoonSign": {
-    "text": "This page is not available yet, coming soon!"
+    "text": "Not yet available"
   },
   "Community": {
     "edition": {
@@ -494,10 +596,9 @@
       "earnUntil": "Eligibility / claim deadline",
       "redeemUntil": "Existing code redemption deadline"
     },
-    "preview": "Local preview",
     "loading": "Loading…",
     "loadFailed": "Could not load. Please retry.",
-    "stale": "The latest list is unavailable. Showing the last saved content.",
+    "stale": "Refresh failed. Showing the last saved content.",
     "openFailed": "Could not open the link"
   },
   "CopyOrMoveModal": {
@@ -520,7 +621,7 @@
       "ShaderPacks": "Shader Packs"
     },
     "error": {
-      "lackOfArguments": "Missing necessary parameters. Please have the developer check the code"
+      "lackOfArguments": "Select the instance and files again to set the source and destination."
     }
   },
   "CowDropGame": {
@@ -529,7 +630,7 @@
     "full": "Window full ({{count}} / {{limit}}) · Press Esc to clear",
     "grayCount": "Gray cows found: {{count}}",
     "grayFound": "You found a gray SAU cow!",
-    "launchBlocked": "More than 100 cows are on screen. Press Esc to clear them before launching Minecraft.",
+    "launchBlocked": "Over 100 cows. Press Esc to clear them before launching.",
     "launchBlockedShort": "Over 100 cows · Esc to clear"
   },
   "CreateInstanceModal": {
@@ -548,7 +649,7 @@
     }
   },
   "CreateRenamedInstShortcutAlertDialog": {
-    "content": "The name of this instance has recently been changed. Please refresh the instance list or restart the launcher before trying to add a launch shortcut again."
+    "content": "Instance renamed. Refresh the list or restart the launcher before creating a shortcut."
   },
   "DeleteAuthServerAlertDialog": {
     "dialog": {
@@ -564,28 +665,28 @@
   },
   "DeleteGameServerAlertDialog": {
     "title": "Delete Game Server",
-    "content": "Confirm delete the game server \"{{name}}\" ({{addr}}) ? It will be lost forever! (A long time!)"
+    "content": "Remove “{{name}}” ({{addr}}) from the list? This can’t be undone."
   },
   "DeleteInstanceAlertDialog": {
     "dialog": {
       "title": "Delete Game Instance",
-      "content": "Confirm delete the game instance \"{{instanceName}}\" ? It will be lost forever! (A long time!)",
+      "content": "Delete “{{instanceName}}”? This can’t be undone.",
       "warning": {
-        "withVerIso": "Please note that since instance isolation is enabled for this instance, deleting it will also remove saves and other associated files. If you wish to retain this data, please migrate it first.",
-        "woVerIso": "Please note that if instance isolation was previously enabled for this instance, any un-migrated saves and other files will also be deleted."
+        "withVerIso": "Version isolation is on. Saves and other instance data will be deleted. Back them up first.",
+        "woVerIso": "If version isolation was previously on, any saves or other data left in this instance will also be deleted. Back them up first."
       }
     }
   },
   "DeleteModAlertDialog": {
     "dialog": {
       "title": "Delete Mod",
-      "content": "Confirm delete the mod \"{{modName}}\" in the game instance \"{{instanceName}}\" ?"
+      "content": "Remove “{{modName}}” from “{{instanceName}}”?"
     }
   },
   "DeletePlayerAlertDialog": {
     "dialog": {
       "title": "Delete Player",
-      "content": "Confirm delete the player \"{{name}}\" ? This cannot be undone!"
+      "content": "Delete “{{name}}”? This can’t be undone."
     }
   },
   "DevToolbar": {
@@ -971,9 +1072,7 @@
   },
   "FriendsPage": {
     "title": "Community links",
-    "description": "Find more friends to explore the blocky world together.",
-    "empty": "Community links are coming",
-    "emptyHint": "Community QQ groups and recommended websites will appear here once selected.",
+    "empty": "No links yet",
     "kind": {
       "qq": "QQ group",
       "website": "Website"
@@ -990,12 +1089,11 @@
       "project": "SAUMCL on GitHub & GitLab",
       "author": "Supaio on GitHub & GitLab"
     },
-    "visitRepository": "Visit {{platform}}",
-    "maintainerDescription": "Personal profiles of the SAUMCL maintainer."
+    "visitRepository": "Visit {{platform}}"
   },
   "GameAdvancedSettingsPage": {
     "title": "Advanced Settings",
-    "topWarning": "Advanced settings are for expert users. Changing them may break the game. Do not modify unless you know what you're doing.",
+    "topWarning": "Changing advanced settings may prevent the game from starting. Keep the defaults if unsure.",
     "customCommands": {
       "title": "Custom Commands",
       "settings": {
@@ -1158,30 +1256,30 @@
     "crashDetails": {
       "title": "Crash Details",
       "OPENJ9": "OpenJ9 JVM is not supported. Please use HotSpot JVM.",
-      "NEED_JDK11": "JDK 11 features are required. Please select JDK 11 to launch.",
+      "NEED_JDK11": "Select JDK 11 for this instance.",
       "TOO_OLD_JAVA": "Java version is too old. Please use the latest Java version.",
-      "JVM_32BIT": "Memory allocation exceeds the limit of a 32-bit JVM. If your system is 64-bit, please use a 64-bit Java.",
-      "GL_OPERATION_FAILURE": "A mod, shader pack, resource pack, or texture pack caused a problem. Try disabling them and launching again.",
-      "OPENGL_NOT_SUPPORTED": "Your graphics driver does not support OpenGL. Please check your graphics driver or try another renderer.",
+      "JVM_32BIT": "The memory setting exceeds the 32-bit Java limit. Reduce it or use 64-bit Java on a 64-bit system.",
+      "GL_OPERATION_FAILURE": "A mod, shader or resource pack may be causing a graphics error. Disable them one at a time and retry.",
+      "OPENGL_NOT_SUPPORTED": "The graphics driver lacks the required OpenGL support. Update it or try another renderer.",
       "GRAPHICS_DRIVER": "A graphics driver issue caused the crash. Please update your graphics driver.",
       "MACOS_FAILED_TO_FIND_SERVICE_PORT_FOR_DISPLAY": "Failed to initialize the OpenGL window on Apple Silicon platform.",
       "OUT_OF_MEMORY": "Insufficient memory. Try lowering the game's memory allocation or closing other programs.",
       "MEMORY_EXCEEDED": "Memory allocation exceeded the limit. Try lowering the game's memory allocation or closing other programs.",
       "RESOLUTION_TOO_HIGH": "Resolution is too high. Try using a lower resolution resource/texture pack.",
-      "JDK_9": "JDK 9 features are required. Please select JDK 9 to launch.",
+      "JDK_9": "Select JDK 9 for this instance.",
       "MAC_JDK_8U261": "A conflict between Forge/OptiFine and Java caused the crash. Try updating Forge/OptiFine or use Java 8u251 or earlier.",
       "FILE_CHANGED": "File verification failed. Please check file integrity.",
-      "NO_SUCH_METHOD_ERROR": "Incomplete code detected. A mod may be missing, incomplete, or incompatible. Try reinstalling the game and mods or seek help.",
-      "NO_CLASS_DEF_FOUND_ERROR": "Incomplete code detected. A mod may be missing, incomplete, or incompatible. Try reinstalling the game and mods or seek help.",
-      "ILLEGAL_ACCESS_ERROR": "A mod caused an access issue. If you know {{param1}}, try updating or removing the corresponding mod.",
-      "DUPLICATED_MOD": "The mod {{param1}} is installed multiple times. Please remove duplicates and try again.",
+      "NO_SUCH_METHOD_ERROR": "A mod may be missing, damaged or incompatible. Check dependencies and versions, then reinstall if needed.",
+      "NO_CLASS_DEF_FOUND_ERROR": "A mod may be missing, damaged or incompatible. Check dependencies and versions, then reinstall if needed.",
+      "ILLEGAL_ACCESS_ERROR": "Mod {{param1}} may be incompatible. Update it or disable it temporarily.",
+      "DUPLICATED_MOD": "Duplicate mod {{param1}}. Remove the extra copy.",
       "MOD_RESOLUTION": "Mod dependency issues detected. Fabric provided the following information: {{param1}}",
       "FORGEMOD_RESOLUTION": "Mod dependency issues detected. Forge/NeoForge provided the following information: {{param1}}",
       "FORGE_FOUND_DUPLICATE_MODS": "Duplicate mods detected. Forge/NeoForge provided the following information: {{param1}}",
-      "MOD_RESOLUTION_CONFLICT": "A conflict exists between mod {{param1}} and {{param2}}.",
-      "MOD_RESOLUTION_MISSING": "Mod {{param1}} is missing the required dependency {{param2}}.",
+      "MOD_RESOLUTION_CONFLICT": "Mods {{param1}} and {{param2}} conflict. Use compatible versions.",
+      "MOD_RESOLUTION_MISSING": "Install {{param2}}, which is required by {{param1}}.",
       "MOD_RESOLUTION_MISSING_MINECRAFT": "Mod {{param1}} requires Minecraft {{param2}} to run.",
-      "MOD_RESOLUTION_COLLECTION": "Mod {{param1}} is missing the required dependency {{param2}}.",
+      "MOD_RESOLUTION_COLLECTION": "Install {{param2}}, which is required by {{param1}}.",
       "FILE_ALREADY_EXISTS": "{{param1}} already exists. If you think this file can be deleted, try backing it up and deleting it, then restart.",
       "LOADING_CRASHED_FORGE": "Mod {{param1}} ({{param2}}) caused an error. Try deleting or updating this mod.",
       "BOOTSTRAP_FAILED": "Mod {{param1}} caused a startup issue. Try deleting or updating this mod.",
@@ -1189,7 +1287,7 @@
       "FABRIC_VERSION_0_12": "Fabric Loader 0.12 and above may not be compatible with the installed mods. Downgrade Fabric Loader to 0.11.7.",
       "MODLAUNCHER_8": "A conflict exists between your Forge version and Java version. Update Forge to 36.2.26 or above, or use Java below 1.8.0.320.",
       "DEBUG_CRASH": "A manual crash was triggered.",
-      "CONFIG": "Failed to parse the configuration file {{param2}} for mod {{param1}}.",
+      "CONFIG": "Check the contents of {{param2}}. Mod {{param1}} couldn’t read it.",
       "FABRIC_WARNINGS": "Fabric provided some warning messages: {{param1}}",
       "ENTITY": "An entity (type {{param1}}, at {{param2}}) is not working properly. Try deleting the entity using MCEdit or remove the corresponding mod.",
       "BLOCK": "A block (type {{param1}}, at {{param2}}) is not working properly. Try deleting the block using MCEdit or remove the corresponding mod.",
@@ -1302,7 +1400,8 @@
       "beta": "beta version",
       "test-build": "test build"
     },
-    "viewOnWiki": "View on Minecraft Wiki"
+    "viewOnWiki": "View on Minecraft Wiki",
+    "operationFailed": "Operation failed. Try again."
   },
   "GeneralSettingsPage": {
     "language": {
@@ -1400,7 +1499,7 @@
       },
       "deleteDialog": {
         "title": "Delete Game Directory",
-        "content": "Confirm the removal of game directory {{dirName}} ? (SAUMCL will no longer scan this directory, but your files remain on the disk.)"
+        "content": "Remove “{{dirName}}” from the list? Files stay on disk."
       },
       "directoryNotExist": "Directory does not exist, please add path again."
     },
@@ -1467,7 +1566,7 @@
         "launcherVisibility": {
           "title": "Launcher Visibility",
           "startHidden": "Hide Launcher after Game Starts",
-          "runningHidden": "Hide Launcher while Game is Running",
+          "runningHidden": "Minimize during gameplay and restore after exit",
           "always": "Launcher Always Visible"
         },
         "autoJoinGameServer": {
@@ -1486,26 +1585,26 @@
       }
     },
     "topWarning": {
-      "specGameConfigWarning": "The current instance \"{{instance}}\" has specific game Settings enabled, so the options on this page will not affect this instance. ",
+      "specGameConfigWarning": "“{{instance}}” uses its own settings. Changes here won’t affect it.",
       "editInstanceSettings": "Edit instance specific game settings"
     }
   },
   "GuidedTourProvider": {
     "step1": {
       "title": "Instance Page",
-      "content": "Here you can add and select your Minecraft game instances, as well as download and manage various game resources."
+      "content": "Add instances and manage mods and packs."
     },
     "step2": {
       "title": "Accounts Page",
-      "content": "Here you can add accounts and choose the player you want to play."
+      "content": "Add an account and choose a player."
     },
     "step3": {
       "title": "Discover Page",
-      "content": "Here you can browse Minecraft and community news, discover and download various related resources such as mods, maps, and modpacks.<br/>You can also quickly open \"Global Search\" with the keyboard shortcut <key>{{keyname}}</key> + <key>F</key>."
+      "content": "Browse news and resources.<br/>Press <key>{{keyname}}</key> + <key>F</key> to search across sources."
     },
     "step4": {
-      "title": "Launch Minecraft!",
-      "content": "After selecting your instance and player and adjusting the relevant settings, click the launch button and enjoy the game! 🥳"
+      "title": "Launch game",
+      "content": "Choose an instance and a player, then select Launch."
     }
   },
   "HeadNavBar": {
@@ -1539,7 +1638,7 @@
       "settings": {
         "mcWiki": {
           "title": "Minecraft Wiki",
-          "description": "The most detailed Minecraft encyclopedia",
+          "description": "Game mechanics and items",
           "url": "https://minecraft.wiki/"
         },
         "mcMod": {
@@ -1548,7 +1647,7 @@
         },
         "modrinth": {
           "title": "Modrinth",
-          "description": "An open-source, modern Minecraft resource platform"
+          "description": "Mods, modpacks and resource packs"
         }
       }
     },
@@ -1560,7 +1659,7 @@
         },
         "UserGroup": {
           "title": "SAUMCL Support",
-          "description": "Report SAUMCL issues and request features in this repository.",
+          "description": "Report an issue or suggest a change",
           "url": "https://gitlab.com/Supaio/saumcl/-/issues"
         }
       }
@@ -1570,32 +1669,34 @@
     "date": "Date: {{date}}",
     "quote": "Minecraft themed quote",
     "globe": "Globe with a fixed tilted axis",
-    "globeHelp": "Rotates slowly · Hold and drag to pause and rotate · Left/Right to rotate · Home to reset",
+    "globeHelp": "Press Home to reset",
     "time": "{{time}} UTC+8"
   },
   "HomeRewardsCard": {
     "title": "Rewards",
-    "empty": "No reviewed rewards are currently available. Check back later.",
+    "empty": "No active offers",
     "officialNews": "Official news",
     "state": {
       "active": "Available",
       "upcoming": "Upcoming",
       "codeOnly": "Existing codes only"
     },
-    "codeOnlyHint": "The eligibility period has ended. Only players who already have a code can still redeem it.",
+    "codeOnlyHint": "Only existing codes can still be redeemed.",
     "noEndDate": "No end date announced by the organizer",
     "claim": "Go to claim",
     "redeem": "Redeem existing code",
     "rules": "Official rules",
-    "rulesHint": "Official terms govern eligibility, region, time zone and fulfillment. Date-only deadlines are displayed using the device calendar."
+    "rulesHint": "Official rules apply. Date-only deadlines use local time."
   },
   "HomeServersCard": {
+    "shortName": "CLMC",
+    "quickJoin": "Join",
+    "unavailable": "Unavailable",
     "title": "Servers",
     "pinned": "Campus",
-    "preview": "Local preview",
     "copied": "Server address copied",
     "copyFailed": "Could not copy the address",
-    "addressPending": "The maintainers have not configured this round's address",
+    "addressPending": "Address pending",
     "status": {
       "ended": "The current round has ended",
       "pending": "Awaiting configuration",
@@ -1605,28 +1706,36 @@
     },
     "players": "{{online}} / {{max}} players online",
     "maintenance": "Under maintenance",
-    "currentRound": "Current round: {{round}}",
-    "nextRound": "Next round: {{round}}",
+    "currentRound": "Round {{round}}",
+    "nextRound": "Next round {{round}}",
     "chooseInstance": "Choose the instance to use",
-    "chooseCampusInstance": "Choose a campus instance; your choice will be remembered",
+    "chooseCampusInstance": "Choose a campus instance",
     "campusInstance": "Campus instance: {{name}} · {{version}}",
-    "noCampusInstance": "Install or import an instance matching the campus Minecraft, loader and modpack versions first.",
+    "noCampusInstance": "Install or import an instance matching the campus server.",
     "instance": "Instance: {{name}} · {{version}}",
     "join": "Join with this instance",
-    "loadFailed": "Could not load the server list. Try refreshing.",
+    "loadFailed": "Couldn’t load servers. Refresh to try again.",
     "loading": "Reading servers…",
-    "noLocalServers": "Other servers are read from each instance's multiplayer server list.",
-    "incomplete": "Some instances could not be read. The remaining results are available.",
-    "refreshFailed": "Some server status or configuration could not be refreshed. Please retry.",
+    "incomplete": "Some instances couldn’t be loaded.",
+    "refreshFailed": "Some server details couldn’t be refreshed.",
     "packVersionRequired": "A maintainer must set the modpack version first.",
-    "autoPrepare": "Installs on first use; updates create a separate campus instance."
+    "autoPrepare": "Installs on first join. Updates create a new instance.",
+    "preload": "Preload modpack",
+    "preloaded": "Modpack ready",
+    "syncFailed": "Could not verify the latest campus address. Check your connection and retry.",
+    "joinCached": "Join via cache",
+    "cachedHint": "If sync fails, the saved address and installed client will be used.",
+    "clientChanged": "The campus client changed. Join again."
   },
   "HomeTile": {
+    "overview": "Home overview",
     "board": "Home tiles",
     "move": "Drag to move the {{title}} tile, or use arrow keys",
     "width": "Drag to resize the {{title}} tile width",
     "height": "Drag to resize the {{title}} tile height",
-    "both": "Drag to resize the {{title}} tile"
+    "both": "Drag to resize the {{title}} tile",
+    "column": "Stack tiles on the left",
+    "custom": "Restore custom layout"
   },
   "HomeWidget": {
     "extraOpMenu": {
@@ -1658,9 +1767,9 @@
       "parentDirHint": "Account files will be searched in parent path of added game directories."
     },
     "tooltips": {
-      "existingServer": "Existing auth server data with the same address will be overwritten.",
-      "existingPlayer": "Existing player data with the same UUID will be overwritten.",
-      "expired": "This player token has expired and cannot be imported."
+      "existingServer": "Importing will overwrite the existing sign-in server settings.",
+      "existingPlayer": "Importing will overwrite this existing player’s data.",
+      "expired": "Sign in again before importing this player."
     }
   },
   "ImportModpackModal": {
@@ -1668,11 +1777,10 @@
       "scanning": "Looking for installed modpack files…",
       "progress": "Found {{found}} of {{total}} required files",
       "checkFailed": "Could not check the modpack files",
-      "downloadHelp": "SAUMCL will download the missing files listed in the manifest from CurseForge.",
-      "downloadIncomplete": "Some required files are still missing. Retry the download or import from an installed folder.",
+      "downloadIncomplete": "Files are missing. Retry or select an installed pack folder.",
       "downloadAndInstall": "Download and install",
       "otherOptions": "Other import options",
-      "waiting": "Confirm the installation in the download app. SAUMCL will continue when the required files are ready.",
+      "waiting": "Confirm in the download app. Setup resumes when all files are ready.",
       "openCurseForge": "Open CurseForge website",
       "openPrism": "Download with Prism",
       "chooseSource": "Choose installed folder",
@@ -1681,9 +1789,16 @@
       "errors": {
         "CURSE_FORGE_FILES_MISSING": "Some required files are missing. Download them and try again.",
         "CURSE_FORGE_FILE_MISMATCH": "A file failed verification. Download it again and retry.",
-        "CURSE_FORGE_DOWNLOAD_UNAVAILABLE": "The download list for this modpack version is unavailable. Retry or choose an installed folder.",
+        "CURSE_FORGE_DOWNLOAD_UNAVAILABLE": "No matching download list found. Check the modpack version.",
+        "NETWORK_ERROR": "Couldn’t fetch the download list. Check your connection and retry.",
+        "PARSE_ERROR": "The download source returned an invalid list. Try again later.",
+        "NO_DOWNLOAD_API": "The download list for this release is unavailable. Select another version.",
         "CURSE_FORGE_PRISM_UNAVAILABLE": "Could not open Prism Launcher. Check that Prism is installed.",
         "CONFLICT_NAME_ERROR": "An instance already uses this name. Choose a different name.",
+        "MODPACK_UPGRADE_SOURCE_BUSY": "Exit the game using these saves and try again.",
+        "INSTANCE_NOT_FOUND_BY_ID": "The original instance is no longer in the instance list.",
+        "FILE_COPY_FAILED": "Could not copy the pack or save files. Check file permissions and try again.",
+        "INVALID_SOURCE_PATH": "The modpack contains an invalid file path.",
         "INVALID_NAME_ERROR": "Choose a valid instance name and try again.",
         "MOD_LOADER_VERSION_PARSE_ERROR": "Could not find the loader version in the manifest. Check your download source.",
         "INSTALLATION_DUPLICATED": "Another CurseForge modpack is being prepared for installation.",
@@ -1918,7 +2033,7 @@
     },
     "confirmDelete": {
       "title": "Delete Java",
-      "description": "Confirm the removal of this Java? (SAUMCL will no longer scan this directory, but your files remain on the disk.)"
+      "description": "Remove this Java installation from the launcher? Its files stay on disk."
     }
   },
   "LanguageMenu": {
@@ -1941,6 +2056,28 @@
     "b": "B · New interface"
   },
   "LaunchPage": {
+    "games": {
+      "more": "More games",
+      "dungeons": "Dungeons",
+      "dungeons2": "Dungeons II",
+      "legends": "Legends",
+      "storyMode": "Story Mode · Season 1",
+      "storyMode2": "Story Mode · Season 2",
+      "checking": "Checking installed games…",
+      "missing": "Not installed",
+      "incomplete": "Install incomplete",
+      "error": "Check failed",
+      "failed": "Could not launch {{game}}",
+      "changed": "The installation changed. Reopen More games to check again.",
+      "retry": "Check that the game is fully installed and you’re signed in to its platform."
+    },
+    "bedrock": {
+      "launch": "Launch Bedrock",
+      "missing": "Bedrock not installed",
+      "detectionFailed": "Bedrock check failed",
+      "failed": "Could not launch Bedrock",
+      "retry": "Open Minecraft for Windows from Start to check your installation and sign-in."
+    },
     "button": {
       "joinCampusServer": "Join Campus Server",
       "launch": "Launch Game",
@@ -1992,22 +2129,21 @@
   },
   "MaintenanceCommunity": {
     "title": "Reward review and community links",
-    "localNotice": "Collected news enters the review inbox only. Approved content can be previewed locally and exported. A shared publishing URL has not been connected yet.",
     "rewardsTab": "Reward inbox",
-    "collectHint": "While this page is open, scan the latest 60 official Minecraft articles every 6 hours. Keyword matching may miss activities; add official articles manually when needed. Eligibility and deadlines require human review.",
+    "collectHint": "Checks official news every 6 hours while open. Review new offers before publishing.",
     "collect": "Collect official news",
     "saveBeforeCollect": "Save changes before collecting again",
     "addReward": "Add manually",
     "lastCollected": "Last collected: {{date}}",
     "never": "Not yet",
-    "inboxEmpty": "No candidates yet. Collect again or add an official article.",
+    "inboxEmpty": "No offers to review",
     "chooseReward": "Select a candidate",
     "untitled": "Untitled",
-    "reviewHint": "Read the official rules and verify editions, claim steps, purchase / regional requirements and both deadlines. Editing approved details requires another review.",
+    "reviewHint": "Check eligibility, steps and deadlines. Changes require another review.",
     "incomplete": "Not ready for approval",
     "requiresCode": "A code must be earned first",
     "noEndDate": "Verified: no deadline announced by the organizer",
-    "dateHint": "Use YYYY-MM-DD or an ISO timestamp with its UTC offset. Preserve date-only terms; do not invent an exact time or time zone. Code redemption applies only to existing codes.",
+    "dateHint": "Enter a date (YYYY-MM-DD) or a time with its time zone. Set separate claim and redemption deadlines.",
     "status": {
       "pending": "Pending review",
       "approved": "Approved · unpublished",
@@ -2018,13 +2154,13 @@
     "saved": "Draft saved",
     "approvedSaved": "Approved; not published yet",
     "rejectedSaved": "Candidate dismissed",
-    "previewApplied": "Local preview applied",
+    "previewApplied": "Community preview enabled",
     "previewCleared": "Public list restored",
     "exported": "Public list exported",
-    "clearPreview": "Exit local preview",
+    "clearPreview": "Exit community preview",
     "export": "Export public list",
-    "exportHint": "Exports include approved rewards and enabled links only, with no pending news or maintenance Key. Exporting does not publish. Once a shared URL is deployed, player clients check it every 15 minutes.",
-    "linksHint": "The first section contains SAUMCL and SAU links; the second contains universities. Start university names with their English abbreviation for alphabetical ordering. QQ join URLs are optional.",
+    "exportHint": "Only approved offers and enabled links are exported. Exporting doesn’t publish them.",
+    "linksHint": "Start university names with their initials for sorting. QQ groups only need a group number.",
     "addLink": "Add link",
     "linkKind": "Card type",
     "linkFields": {
@@ -2041,7 +2177,7 @@
     "title": "Campus Maintenance",
     "locked": "Player mode",
     "unlocked": "Maintenance mode enabled",
-    "introduction": "Sign in with the Microsoft account that owns Minecraft and bind the Key the project owner issued for that account. On this device, selecting the same account restores access automatically.",
+    "introduction": "Sign in with Microsoft and link your personal maintenance key from Supaio.",
     "openAccounts": "Go to Accounts",
     "keyLabel": "Maintenance Key",
     "keyPlaceholder": "Paste your maintenance Key",
@@ -2050,26 +2186,73 @@
     "exit": "Unbind Key on this device",
     "identity": "Maintainer: {{name}}",
     "permanent": "Permanent authorization",
-    "permanentDescription": "Remains valid across pack updates and maintainer handovers.",
-    "notConfigured": "Maintenance authorization is not configured in this build. The project owner must initialize it before issuing Keys.",
-    "invalidSavedKey": "The saved authorization could not be verified. Enter or import your Key again.",
-    "localDraftNotice": "Draft changes stay local. Apply a preview to check the launch page; publishing to other players is separate.",
-    "saved": "Draft saved locally",
-    "exported": "Player configuration exported; not published",
+    "notConfigured": "Maintenance access is disabled. Contact Supaio.",
+    "invalidSavedKey": "Authorization failed. Link your maintenance key again.",
     "retry": "Retry",
     "save": "Save draft",
-    "export": "Export player configuration",
+    "saveAndPreview": "Save and preview",
+    "publishing": {
+      "title": "Publish to players",
+      "channel": "Campus publishing",
+      "project": "CLMC · Public configuration",
+      "pending": "Unavailable",
+      "copyId": "Copy publisher ID",
+      "idCopied": "Publisher ID copied",
+      "unconfigured": "Only saving and previewing are available.",
+      "details": "Access and address",
+      "idHint": "Send only your publisher ID to Supaio for access. Never share your maintenance key.",
+      "legacy": "Current configuration URL (read-only)",
+      "load": "Load published copy",
+      "exitPreview": "Exit server preview",
+      "previewCleared": "Server preview closed",
+      "previewClearFailed": "Couldn’t exit preview. Try again.",
+      "draftSaveFailed": "Couldn’t save the draft. Check disk space. No need to publish again.",
+      "local": "Local draft",
+      "online": "Published settings",
+      "review": "Review campus changes",
+      "sections": {
+        "announcement": "Announcement",
+        "server": "Server status",
+        "pack": "Modpack update"
+      },
+      "selection": "Select what to publish. Unselected sections keep their published values.",
+      "checkPack": "Check modpack",
+      "removePack": "Players will no longer be able to download the current modpack from the campus server card.",
+      "description": "These changes will be public. Check addresses, links and announcements for private information.",
+      "loadDescription": "This replaces unsaved changes. Saved drafts and previews stay unchanged.",
+      "forgeCompatibility": "This list includes CurseForge add-ons. Update the publishing service and player launchers first. Older versions may reject the list.",
+      "confirm": "Publish changes",
+      "useOnline": "Use published copy",
+      "maintenance": "Under maintenance",
+      "normal": "Maintenance off",
+      "empty": "(empty)",
+      "failed": "Publishing failed",
+      "contact": "Please contact Supaio.",
+      "status": {
+        "updated": "Published. Players will see it on refresh.",
+        "unchanged": "Already up to date",
+        "unauthorized": "Check your account and maintenance key.",
+        "notConfigured": "Publishing is unavailable.",
+        "checkRequired": "The modpack changed or the check expired. Run the check again.",
+        "clockSkew": "Check your system clock and try again.",
+        "invalidDraft": "Check the server address, version and announcement.",
+        "forgeRejected": "Not published. Check the mod list and confirm the publishing service supports CurseForge add-ons.",
+        "unavailable": "The published configuration is temporarily unavailable. Try again later.",
+        "permissionDenied": "This account can’t publish.",
+        "rejected": "Changes weren’t published. Reload the published settings and review your changes.",
+        "rateLimited": "Too many requests. Try again later.",
+        "requestFailed": "Couldn’t confirm the result. Check your connection and reload the published settings."
+      }
+    },
     "unsaved": "Unsaved changes",
-    "localOnly": "Local draft only",
     "addressPlaceholder": "Server address, optionally followed by :port",
     "noLoader": "Vanilla / no mod loader",
-    "modpackDescription": "Provide a direct Modrinth .mrpack or MultiMC client ZIP URL and change the modpack version for each client update. Inspect a local archive to read its version and calculate SHA-256. Players install automatically on first use; updates create a new instance and keep the old one.",
-    "previewDescription": "Check the configuration to export. Incomplete drafts are allowed. Publishing to GitLab requires separate repository authorization.",
+    "modpackDescription": "Enter a direct Modrinth (.mrpack) or MultiMC ZIP link. Change the version when replacing the pack.",
     "tabs": {
       "server": "Server",
       "modpack": "Modpack",
       "announcement": "Notice & status",
-      "preview": "Export preview"
+      "preview": "Preview and publish"
     },
     "fields": {
       "serverName": "Server name",
@@ -2084,19 +2267,20 @@
       "currentRound": "Current round (optional)",
       "nextRound": "Next round",
       "roundState": "Round status",
-      "offlineSince": "Shared offline start time (optional)",
-      "modpackSha256": "SHA-256 (optional)"
+      "offlineSince": "Offline since (optional)",
+      "modpackSha256": "SHA-256 (optional)",
+      "client": "Mod list"
     },
     "errorTitle": "Maintenance operation failed",
     "errors": {
-      "NOT_CONFIGURED": "The build has no valid maintenance verification public key configured.",
-      "INVALID_KEY": "This maintenance Key is invalid, incomplete, or was not issued for this launcher.",
-      "ACCOUNT_BINDING_REQUIRED": "This older Key has no linked account. Send your Minecraft UUID to the project owner for a new Key.",
-      "KEY_ACCOUNT_MISMATCH": "This Key was issued for a different Minecraft account. Switch to the corresponding Microsoft account.",
+      "NOT_CONFIGURED": "Maintenance access is disabled. Contact Supaio.",
+      "INVALID_KEY": "Invalid maintenance key. Check that you copied the entire key.",
+      "ACCOUNT_BINDING_REQUIRED": "Ask Supaio for a new maintenance key linked to this account.",
+      "KEY_ACCOUNT_MISMATCH": "Switch to the Microsoft account linked to this maintenance key.",
       "MICROSOFT_ACCOUNT_REQUIRED": "Sign in and select a Microsoft account with Minecraft Java Edition first.",
       "MICROSOFT_VERIFICATION_FAILED": "Could not verify the current Microsoft account. Check your connection or sign in again from Accounts.",
       "UNAUTHORIZED": "Maintenance access is unavailable for the current account. Check the selected account and try again.",
-      "INVALID_DRAFT": "Check the field lengths and download URL. Addresses cannot contain spaces; download URLs must use HTTP(S) and contain no login credentials.",
+      "INVALID_DRAFT": "Check text lengths and addresses. Remove spaces from the server address. Use an HTTP or HTTPS download link without login details.",
       "STORAGE_FAILED": "Could not read or write the file. Check the selected path and permissions.",
       "unknown": "The operation could not be completed. Please retry.",
       "COLLECTION_FAILED": "Official news could not be collected. The saved review inbox has been kept; try again later.",
@@ -2105,26 +2289,36 @@
       "PACK_WRITE_FAILED": "Cannot save the modpack. Check disk space and write permissions.",
       "PACK_READ_FAILED": "Cannot read the modpack. Retry or contact a maintainer.",
       "PACK_TOO_LARGE": "The modpack exceeds the installation size limit. Please contact a maintainer.",
-      "PACK_FORMAT_UNSUPPORTED": "Invalid or unsupported modpack. Use a direct link to a Modrinth .mrpack or MultiMC client ZIP.",
+      "PACK_FORMAT_UNSUPPORTED": "Choose a CurseForge, Modrinth or MultiMC client pack.",
       "PACK_HASH_MISMATCH": "The modpack does not match the configured checksum. Installation stopped; please contact a maintainer.",
       "PACK_UNSAFE_PATH": "The modpack contains an unsafe file path. Installation stopped.",
-      "PACK_VERSION_MISMATCH": "The modpack Minecraft or loader version does not match the campus configuration."
+      "PACK_VERSION_MISMATCH": "The modpack Minecraft or loader version does not match the campus configuration.",
+      "LOCAL_FILE_MISSING": "Local file missing or damaged. Select it again.",
+      "CURSEFORGE_FILES_MISSING": "Some required CurseForge files are unavailable. Retry or contact a maintainer.",
+      "EXTRA_MOD_FAILED": "An added mod failed to download or verify. Try again.",
+      "EXTRA_MOD_CONFLICT": "An added mod conflicts with an existing file. Installation stopped.",
+      "INVALID_MOD": "Select a valid mod JAR file.",
+      "INVALID_CAMPUS_CONFIG": "Invalid campus configuration. Please contact a maintainer.",
+      "HOST_NOT_STAGED": "Test configuration missing or changed. Stage the files again.",
+      "HOST_SPACE_UNKNOWN": "Could not check available space. Check the cache directory.",
+      "HOST_DISK_FULL": "Not enough cache space for hosted files and pre-downloaded copies.",
+      "HOST_CAPACITY": "The batch exceeds the 8 GiB local test limit.",
+      "HOST_CLEANUP_FAILED": "Could not clear the temporary verification folder. Close files in use and try again.",
+      "HOST_HASH_MISMATCH": "File checksum mismatch. Select the files or stage them again."
     },
-    "applyPreview": "Apply local preview",
-    "previewApplied": "Local preview updated. Return to Launch to view it; nothing was published.",
-    "offlineSinceDescription": "Optional shared offline start time, entered in your local time. Once published, clients use it for the 48-hour rule; otherwise each device uses its own observations.",
+    "applyPreview": "Preview draft",
+    "previewApplied": "Draft saved and preview updated",
+    "offlineSinceDescription": "Enter a local time to start the offline timer for everyone. Leave blank for individual timers.",
     "roundStates": {
       "auto": "Automatic: end after more than 48 hours offline",
-      "active": "Active (maintainer override)",
-      "ended": "Ended (maintainer override)"
+      "active": "Active",
+      "ended": "Ended"
     },
-    "inspectPack": "Inspect local modpack and calculate checksum",
-    "packInspected": "Modpack version and SHA-256 read. Check the download URL and release version.",
+    "inspectPack": "Read version and checksum",
+    "packInspected": "Version and checksum loaded. Check the download link and version.",
     "playerConfigUrl": "Shared player configuration URL",
     "copyConfigUrl": "Copy configuration URL",
-    "configUrlCopied": "Configuration URL copied",
-    "openConfigPage": "Open GitLab configuration editor",
-    "publishInstructions": "Save and export campus-server.json, then have a maintainer update public/campus-server.json on main in both GitHub Supaio/SAUMCL and GitLab Supaio/saumcl. Players check every minute and on refresh, trying the backup source before cached data. Local preview and export do not publish anything."
+    "configUrlCopied": "Configuration URL copied"
   },
   "ManageSkinModal": {
     "skinManage": "Manage Skin",
@@ -2202,9 +2396,23 @@
       "OFFLINE": "Offline"
     }
   },
+  "ModpackUpgrade": {
+    "archiveType": "Modpack archive",
+    "chooseArchive": "Choose local modpack",
+    "chooseVersion": "Use this version",
+    "closeGame": "Exit Minecraft before copying its worlds.",
+    "confirm": "Install new version",
+    "copySaves": "Copy worlds from the current instance",
+    "currentInstance": "Current instance · {{name}}",
+    "downloadAndUpgrade": "Download and update",
+    "installDetails": "The update installs as a separate instance. Keep the current instance to switch back if needed.",
+    "newSuffix": "Update",
+    "openFailed": "Could not open the modpack file picker",
+    "title": "Update modpack"
+  },
   "NoSuitableJavaDialog": {
     "title": "No suitable Java runtime found for this instance",
-    "body": "No suitable Java runtime is available for this instance. Click \"Confirm\" to open Java Management page and add or download Java manually."
+    "body": "No compatible Java found. Select OK to add or download a version in Java settings."
   },
   "NotFoundPage": {
     "text": "Page not found, redirecting to launch page in {{seconds}} seconds..."
@@ -2247,21 +2455,24 @@
     }
   },
   "PlaytimeCalendarCard": {
+    "minutes": "{{minutes}} min",
+    "shortDuration": "{{hours}}h {{minutes}}m",
+    "summaryDuration": "{{hours}} h {{minutes}} min",
     "title": "Play calendar",
     "monthLabel": "Monthly play calendar, Monday first",
     "today": "Today",
     "week": "This week",
     "total": "All time",
     "duration": "{{hours}} h {{minutes}} min",
-    "weekDays": "Days played: {{count}}",
-    "totalDays": "Total days played: {{count}}",
+    "weekDays": "{{count}}d",
+    "totalDays": "{{count}}d",
     "playing": "Playing",
-    "includesHistory": "Includes earlier records",
-    "localTime": "Local time · Mon–Sun",
-    "trackingNote": "Daily records start on {{date}}. Earlier records contribute to the all-time total only. Counts games launched and monitored by SAUMCL on this computer; simultaneous instances add their playtime. Recording stops when the launcher exits.",
+    "includesHistory": "Earlier records count toward total time only",
+    "localTime": "Local time, Monday to Sunday",
+    "trackingNote": "Daily records start on {{date}}. Games started in SAUMCL are timed separately until you quit the launcher.",
     "loading": "Reading playtime…",
-    "loadFailed": "Could not read playtime. Try refreshing.",
-    "refreshFailed": "Could not refresh playtime. Showing the last available records.",
+    "loadFailed": "Couldn’t load playtime. Refresh to try again.",
+    "refreshFailed": "Refresh failed. Showing previous records.",
     "saveFailed": "Playtime could not be saved. Check available disk space and write access."
   },
   "ProxySettingsGroup": {
@@ -2475,7 +2686,7 @@
     }
   },
   "RevealConfigJsonConfirmDialog": {
-    "body": "Please be cautious when editing the raw launcher settings file. Incorrect formatting may lead to the loss of original settings or prevent the launcher from working properly."
+    "body": "Back up your settings first. Invalid formatting can erase settings or prevent startup."
   },
   "ScreenshotPreviewModal": {
     "menu": {
@@ -2530,8 +2741,8 @@
           "title": "Failed to import launcher settings",
           "description": {
             "FETCH_ERROR": "Failed to fetch the meta server",
-            "INVALID_CODE": "Invalid code",
-            "CODE_EXPIRED": "Code expired",
+            "INVALID_CODE": "Check the sync code and try again.",
+            "CODE_EXPIRED": "Sync code expired. Get a new code.",
             "VERSION_MISMATCH": "Launcher version mismatch"
           }
         }
@@ -2640,7 +2851,7 @@
             "XSTS_TERMS_NOT_ACCEPTED": "You need to accept the XBOX Terms of Service before continuing",
             "XSTS_REGION_BANNED": "Your account is from a country or region where XBOX Live is not available",
             "XSTS_CHILD_ACCOUNT": "Your account is a minor account and requires parental consent, please visit family.microsoft.com to authorize",
-            "XSTS_UNKNOWN_ERROR": "An unknown XSTS authentication error occurred"
+            "XSTS_UNKNOWN_ERROR": "Xbox sign-in failed. Try again later."
           }
         }
       },
@@ -2650,7 +2861,7 @@
           "title": "Failed to re-login",
           "description": {
             "NOT_FOUND": "The player does not exist",
-            "EXPIRED": "The access token has expired, please re-login",
+            "EXPIRED": "Your session expired. Sign in again.",
             "PARSE_ERROR": "The server returned data in an incorrect format",
             "NETWORK_ERROR": "Failed to connect to the server",
             "INVALID": "The player type is invalid",
@@ -2662,7 +2873,7 @@
             "XSTS_TERMS_NOT_ACCEPTED": "You need to accept the XBOX Terms of Service before continuing",
             "XSTS_REGION_BANNED": "Your account is from a country or region where XBOX Live is not available",
             "XSTS_CHILD_ACCOUNT": "Your account is a minor account and requires parental consent, please visit family.microsoft.com to authorize",
-            "XSTS_UNKNOWN_ERROR": "An unknown XSTS authentication error occurred"
+            "XSTS_UNKNOWN_ERROR": "Xbox sign-in failed. Try again later."
           }
         }
       },
@@ -2677,7 +2888,7 @@
             "PARSE_ERROR": "The server returned data in an incorrect format",
             "INVALID": "Wrong account or password",
             "NOT_FOUND": "The server does not exist",
-            "EXPIRED": "The access token has expired, please re-login"
+            "EXPIRED": "Your session expired. Sign in again."
           }
         }
       },
@@ -2687,7 +2898,7 @@
           "title": "Failed to re-login",
           "description": {
             "NOT_FOUND": "The player does not exist",
-            "EXPIRED": "The access token has expired, please re-login",
+            "EXPIRED": "Your session expired. Sign in again.",
             "PARSE_ERROR": "The server returned data in an incorrect format",
             "NETWORK_ERROR": "Failed to connect to the server",
             "INVALID": "Wrong account or password"
@@ -2703,7 +2914,7 @@
             "FULL_LOGIN_UNAVAILABLE": "Please log in with your Microsoft account before accessing this feature.",
             "NETWORK_ERROR": "Failed to connect to the server",
             "PARSE_ERROR": "The server returned data in an incorrect format",
-            "EXPIRED": "The access token has expired, please re-login"
+            "EXPIRED": "Your session expired. Sign in again."
           }
         }
       },
@@ -2744,7 +2955,7 @@
           "title": "Failed to refresh player info",
           "description": {
             "NOT_FOUND": "The player does not exist",
-            "EXPIRED": "The access token has expired, please re-login",
+            "EXPIRED": "Your session expired. Sign in again.",
             "PARSE_ERROR": "The server returned data in an incorrect format",
             "NETWORK_ERROR": "Failed to connect to the server",
             "INVALID": "The player type is invalid"
@@ -2758,7 +2969,7 @@
           "description": {
             "NOT_FOUND": "The player does not exist",
             "INVALID": "The current player is not a Microsoft account",
-            "EXPIRED": "The access token has expired, please re-login",
+            "EXPIRED": "Your session expired. Sign in again.",
             "PARSE_ERROR": "The server returned data in an incorrect format",
             "NETWORK_ERROR": "Failed to connect to Minecraft services",
             "FORBIDDEN": "This account is not allowed to access friends",
@@ -2773,8 +2984,8 @@
           "title": "Failed to update Microsoft friend relationship",
           "description": {
             "NOT_FOUND": "The player does not exist",
-            "INVALID": "The friend action parameters are invalid",
-            "EXPIRED": "The access token has expired, please re-login",
+            "INVALID": "Invalid friend details. Refresh and try again.",
+            "EXPIRED": "Your session expired. Sign in again.",
             "PARSE_ERROR": "The server returned data in an incorrect format",
             "NETWORK_ERROR": "Failed to connect to Minecraft services",
             "FORBIDDEN": "Unable to add friend right now. Please check the relevant account settings for both you and the other player",
@@ -2841,7 +3052,7 @@
         "error": {
           "title": "Failed to select suitable JRE",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "NO_SUITABLE_JAVA": "No suitable Java version found",
             "SELECTED_JAVA_UNAVAILABLE": "The manually selected Java runtime has been removed or is unavailable"
           }
@@ -2852,9 +3063,9 @@
           "title": "Failed to validate game files",
           "description": {
             "MOD_LOADER_NOT_INSTALLED": "Mod loader installation not completed",
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "GAME_FILES_INCOMPLETE": "Game files are incomplete",
-            "LAUNCHING_STATE_NOT_FOUND": "Launching state not found"
+            "LAUNCHING_STATE_NOT_FOUND": "Launch interrupted. Start the game again."
           }
         }
       },
@@ -2863,12 +3074,12 @@
           "title": "Failed to validate player",
           "description": {
             "NOT_FOUND": "The player does not exist",
-            "EXPIRED": "The access token has expired, please re-login",
+            "EXPIRED": "Your session expired. Sign in again.",
             "NETWORK_ERROR": "Failed to connect to the server",
-            "PARSE_ERROR": "The server returned data in an incorrect format",
+            "PARSE_ERROR": "Can’t verify this player right now. Try again later.",
             "AUTHLIB_INJECTOR_NOT_READY": "Failed to download Authlib-Injector, please check internet connection",
             "SAVE_ERROR": "Failed to save Authlib-Injector",
-            "LAUNCHING_STATE_NOT_FOUND": "Launching state not found"
+            "LAUNCHING_STATE_NOT_FOUND": "Launch interrupted. Start the game again."
           }
         }
       },
@@ -2876,7 +3087,7 @@
         "error": {
           "title": "Failed to launch game",
           "description": {
-            "LAUNCHING_STATE_NOT_FOUND": "Launching state not found",
+            "LAUNCHING_STATE_NOT_FOUND": "Launch interrupted. Start the game again.",
             "AUTH_SERVER_NOT_FOUND": "Auth server not found"
           }
         }
@@ -2986,12 +3197,16 @@
         "error": {
           "title": "Failed to create instance download task",
           "description": {
+            "MODPACK_UPGRADE_SOURCE_BUSY": "Exit the game using these saves and try again.",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
+            "FILE_COPY_FAILED": "Could not copy the pack or save files. Check file permissions and try again.",
+            "INVALID_SOURCE_PATH": "The modpack contains an invalid file path.",
             "CONFLICT_NAME_ERROR": "Instance name already exists",
             "FOLDER_CREATION_FAILED": "Failed to create target folder",
             "FILE_CREATION_FAILED": "Failed to create target file",
             "NETWORK_ERROR": "Failed to connect to the server",
-            "CLIENT_JSON_PARSE_ERROR": "Failed to parse instance version info",
-            "ASSET_INDEX_PARSE_ERROR": "Failed to parse asset index"
+            "CLIENT_JSON_PARSE_ERROR": "Couldn’t read version information. Download it again.",
+            "ASSET_INDEX_PARSE_ERROR": "Couldn’t read the asset list. Download it again."
           }
         }
       },
@@ -2999,7 +3214,7 @@
         "error": {
           "title": "Failed to update instance settings",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "NOT_FOUND": "Instance not found"
           }
         }
@@ -3008,7 +3223,7 @@
         "error": {
           "title": "Failed to retrieve instance game settings",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist"
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list."
           }
         }
       },
@@ -3017,7 +3232,7 @@
         "error": {
           "title": "Failed to reset instance game settings",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "SAVE_ERROR": "Failed to save instance settings"
           }
         }
@@ -3026,7 +3241,7 @@
         "error": {
           "title": "Failed to retrieve instance directory path",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist or has a type error"
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list."
           }
         }
       },
@@ -3035,7 +3250,7 @@
         "error": {
           "title": "Failed to delete instance",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist"
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list."
           }
         }
       },
@@ -3043,7 +3258,7 @@
         "error": {
           "title": "Failed to rename instance",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "CONFLICT_NAME_ERROR": "A duplicate instance name exists",
             "INVALID_NAME_ERROR": "Invalid instance name",
             "INVALID_SOURCE_PATH": "Invalid source path",
@@ -3056,10 +3271,10 @@
         "error": {
           "title": "Failed to copy resource",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist or type error",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "INVALID_SOURCE_PATH": "Invalid source path",
             "ZIP_FILE_PROCESS_FAILED": "Failed to process zip file",
-            "FILE_COPY_FAILED": "Failed to execute the copy file command",
+            "FILE_COPY_FAILED": "Couldn’t copy files. Check disk space and permissions.",
             "FOLDER_CREATION_FAILED": "Failed to create target folder"
           }
         }
@@ -3069,9 +3284,9 @@
         "error": {
           "title": "Move resource failed",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist or type error",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "INVALID_SOURCE_PATH": "Invalid source path",
-            "FILE_MOVE_FAILED": "Failed to execute the move file command",
+            "FILE_MOVE_FAILED": "Couldn’t move files. Check whether they’re in use.",
             "FOLDER_CREATION_FAILED": "Failed to create target folder"
           }
         }
@@ -3094,7 +3309,7 @@
         "error": {
           "title": "Failed to add game server",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "FILE_OPERATION_ERROR": "Failed to write server info",
             "DUPLICATE_SERVER": "Server already exists"
           }
@@ -3105,7 +3320,7 @@
         "error": {
           "title": "Failed to delete game server",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "FILE_OPERATION_ERROR": "Failed to write server info",
             "SERVER_NOT_FOUND": "Server not found"
           }
@@ -3115,7 +3330,7 @@
         "error": {
           "title": "Failed to retrieve local mod list",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist"
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list."
           }
         }
       },
@@ -3158,7 +3373,7 @@
           "description": {
             "WORLD_NOT_EXIST_ERROR": "World not exist",
             "LEVEL_NOT_EXIST_ERROR": "Level data not exist",
-            "LEVEL_PARSE_ERROR": "Level data parse error"
+            "LEVEL_PARSE_ERROR": "Couldn’t read this world. Check for missing or damaged files."
           }
         }
       },
@@ -3167,8 +3382,8 @@
         "error": {
           "title": "Failed to create launch shortcut",
           "description": {
-            "SHORTCUT_CREATION_FAILED": "Command execution failed",
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist"
+            "SHORTCUT_CREATION_FAILED": "Couldn’t create the shortcut. Check desktop write permissions.",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list."
           }
         }
       },
@@ -3178,7 +3393,7 @@
         "error": {
           "title": "Failed to install mod loader",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "INSTALLATION_DUPLICATED": "Another installation process is already in progress",
             "MAIN_CLASS_NOT_FOUND": "Main class not found in the mod loader version",
             "PROCESSOR_EXECUTION_FAILED": "Failed to execute the install process",
@@ -3192,7 +3407,7 @@
         "error": {
           "title": "Failed to install OptiFine",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "INSTALLATION_DUPLICATED": "Another installation process is already in progress",
             "PROCESSOR_EXECUTION_FAILED": "Failed to execute the install process",
             "LOADER_INSTALLER_NOT_FOUND": "OptiFine installer file not found",
@@ -3229,7 +3444,7 @@
         "error": {
           "title": "Failed to remove mod loader",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "FILE_CREATION_FAILED": "Failed to save instance configuration"
           }
         }
@@ -3239,7 +3454,7 @@
         "error": {
           "title": "Failed to remove OptiFine",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "Instance ID does not exist",
+            "INSTANCE_NOT_FOUND_BY_ID": "Instance not found. Refresh the list.",
             "FILE_CREATION_FAILED": "Failed to save instance configuration"
           }
         }
@@ -3249,7 +3464,7 @@
           "title": "Failed to retrieve modpack resource info",
           "description": {
             "FILE_NOT_FOUND_ERROR": "Modpack file not found, it may have been renamed, moved or deleted",
-            "MODPACK_MANIFEST_PARSE_ERROR": "Modpack manifest file parse error",
+            "MODPACK_MANIFEST_PARSE_ERROR": "Couldn’t read the pack manifest. Check the format or download the pack again.",
             "NETWORK_ERROR": "Failed to fetch the mod loader info required by the modpack",
             "MOD_LOADER_VERSION_PARSE_ERROR": "Unable to recognize the mod loader version required by this modpack"
           }
@@ -3346,15 +3561,11 @@
     "back": "Switch to interface A",
     "brand": "Sichuan Agricultural University",
     "community": "SAU Minecraft community",
-    "greeting": "Your next adventure starts at SAU.",
-    "localPreview": "Indev 19.4",
+    "localPreview": "Indev 19.5",
     "navigation": "Main navigation",
     "preview": "B · New interface",
-    "subtitle": "A familiar world. A new adventure.",
     "switchAccount": "Switch account",
-    "tileHint": "Drag titles to move · Drag edges to resize",
-    "try": "Try the new interface",
-    "workspace": "Your workspace"
+    "try": "Try the new interface"
   },
   "SkinPreview": {
     "cape": "Cape",
@@ -3372,7 +3583,7 @@
       "pause": "Pause"
     },
     "error": {
-      "loadSkin": "Failed to load skin"
+      "loadSkin": "Couldn’t load the skin. Check the image or your connection."
     },
     "toast": {
       "error": "Failed to save skin locally",
@@ -3381,9 +3592,8 @@
   },
   "SpotlightSearchModal": {
     "input": {
-      "placeholder": "Global Search"
+      "placeholder": "Search instances, players or resources"
     },
-    "tip": "Search local and online game resources in one place",
     "empty": "No results found",
     "resource": {
       "mod": "Search for {{query}} mods",
@@ -3404,12 +3614,11 @@
   },
   "StarUsModal": {
     "header": {
-      "title": "Star Us on GitLab"
+      "title": "Star SAUMCL on GitLab?"
     },
-    "body": "If you love our product and would like to support us, could you give us a star on GitLab? This small action means a lot to us and will motivate us to continue delivering new features and experiences for you.",
     "button": {
       "later": "Later",
-      "starUs": "Star Us"
+      "starUs": "Open GitLab"
     }
   },
   "SyncConfigExportModal": {
@@ -3417,9 +3626,9 @@
       "title": "Sync Settings - Export"
     },
     "label": {
-      "token": "Token"
+      "token": "Sync code"
     },
-    "helper": "Enter the token above into the device to export to",
+    "helper": "Enter this code on your other device. Keep it private.",
     "countdown": "{{seconds}} seconds until refresh"
   },
   "SyncConfigImportModal": {
@@ -3427,20 +3636,20 @@
       "title": "Sync Settings - Import"
     },
     "label": {
-      "token": "Token"
+      "token": "Sync code"
     },
-    "helper": "Enter the token generated by the device to import from"
+    "helper": "Enter the sync code from your other device."
   },
   "Tauri": {
     "windowTitle": {
       "gameLog": "Game Logs",
-      "gameError": "Oops! The Game Crashed."
+      "gameError": "Game crash"
     }
   },
   "UnavailableExePathAlertDialog": {
     "dialog": {
       "title": "Unsafe Execution Path",
-      "content": "SAUMCL is currently running from a temporary or invalid directory. Your settings and game data may be lost. Please move SAUMCL to another location and run it again.",
+      "content": "Settings and game data may be lost here. Move SAUMCL to a permanent folder before running it.",
       "btnContinue": "Run Anyway"
     }
   },
@@ -3480,13 +3689,13 @@
   },
   "WelcomeAndTermsModal": {
     "header": {
-      "title": "Welcome!"
+      "title": "Welcome to SAUMCL"
     },
     "body": {
-      "text": "Welcome to SAUMCL! Before you start, please read the <terms>project notes</terms>."
+      "text": "Read the <terms>project information</terms> before continuing."
     },
     "warning": {
-      "unstableVersion": "You are using the {{versionLabel}} of SAUMCL. Some features may be unstable or incomplete. Bug reports and feature requests are welcome.",
+      "unstableVersion": "Some features in {{versionLabel}} may be unstable.",
       "winArm64Notice": "SAUMCL now supports Windows on Arm. If you are using a <b>QUALCOMM</b> platform, you may need to install the <glpack>OpenGL Compatibility Pack</glpack> before launching the game."
     },
     "button": {

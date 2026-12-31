@@ -79,6 +79,7 @@ interface DownloadSpecificResourceModalProps extends Omit<
   curInstanceMajorVersion?: string;
   curInstanceVersion?: string;
   curInstanceModLoader?: ModLoaderType;
+  upgradeInstanceId?: string;
 }
 
 // Resource version list with single-select; action buttons vary by type.
@@ -91,6 +92,7 @@ const DownloadSpecificResourceModal: React.FC<
   curInstanceMajorVersion,
   curInstanceVersion,
   curInstanceModLoader,
+  upgradeInstanceId,
   ...modalProps
 }) => {
   const { t } = useTranslation();
@@ -402,18 +404,30 @@ const DownloadSpecificResourceModal: React.FC<
     if (!cacheDir) return;
     const file = await resolveDownloadFile(selectedItem);
     if (!file) return;
-    const fileName = isCurseForge
-      ? `curseforge-pack-${selectedItem.resourceId}-${selectedItem.fileId}.zip`
-      : sanitizeFileName(selectedItem.fileName);
+    let fileName = sanitizeFileName(selectedItem.fileName);
+    if (isCurseForge) {
+      fileName = `curseforge-pack-${selectedItem.resourceId}-${selectedItem.fileId}.zip`;
+    } else if (upgradeInstanceId) {
+      const hash = file.sha1 ?? "";
+      const archiveId = /^[a-f0-9]{40}$/i.test(hash)
+        ? hash
+        : crypto.randomUUID();
+      fileName = `modrinth-pack-${archiveId}.mrpack`;
+    }
     const destPath = await join(cacheDir, fileName);
-    const taskGroup = isCurseForge
-      ? `modpack?${selectedItem.resourceId}&${selectedItem.fileId}`
-      : "modpack";
+    const release = isCurseForge
+      ? [selectedItem.resourceId, String(selectedItem.fileId)]
+      : ["", ""];
+    const taskGroup = upgradeInstanceId
+      ? `modpack?${[...release, encodeURIComponent(upgradeInstanceId)].join("&")}`
+      : isCurseForge
+        ? `modpack?${release.join("&")}`
+        : "modpack";
     handleScheduleProgressiveTaskGroup(taskGroup, [
       {
         src: file.url,
         dest: destPath,
-        filename: isCurseForge ? file.fileName : undefined,
+        filename: isCurseForge || upgradeInstanceId ? file.fileName : undefined,
         sha1: file.sha1,
         taskType: TaskTypeEnums.Download,
       },
@@ -425,6 +439,7 @@ const DownloadSpecificResourceModal: React.FC<
     selectedItem,
     config.download.cache.directory,
     isCurseForge,
+    upgradeInstanceId,
     resolveDownloadFile,
     handleScheduleProgressiveTaskGroup,
     closeSharedModal,
@@ -938,7 +953,11 @@ const DownloadSpecificResourceModal: React.FC<
               isLoading={resolvingArchive}
               onClick={handleInstallModpack}
             >
-              {t("DownloadSpecificResourceModal.button.install")}
+              {t(
+                upgradeInstanceId
+                  ? "ModpackUpgrade.chooseVersion"
+                  : "DownloadSpecificResourceModal.button.install"
+              )}
             </Button>
           ) : routeInstanceId ? (
             <Button

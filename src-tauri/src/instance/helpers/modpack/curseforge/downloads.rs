@@ -16,8 +16,8 @@ use crate::instance::helpers::modpack::curseforge::{
 use crate::instance::models::misc::InstanceError;
 use crate::launcher_config::models::LauncherConfig;
 use crate::resource::helpers::curseforge::{
-  INDEX, IndexedFile, Project, Projects, Version, Versions, metadata, pack_version,
-  published_file_url,
+  INDEX, IndexedFile, PendingPackIndex, Project, Projects, Version, Versions, metadata,
+  pack_version, published_file_url,
 };
 use crate::tasks::PTaskParam;
 use crate::tasks::commands::schedule_progressive_task_group;
@@ -29,12 +29,12 @@ use crate::utils::fs::validate_sha1;
 const MAX_VERSION_PAGES: u32 = 3;
 
 #[derive(Deserialize, Serialize)]
-struct DownloadFile {
+pub(crate) struct DownloadFile {
   id: FileId,
-  folder: String,
-  name: String,
-  sha1: String,
-  size: u64,
+  pub(crate) folder: String,
+  pub(crate) name: String,
+  pub(crate) sha1: String,
+  pub(crate) size: u64,
 }
 
 impl DownloadFile {
@@ -75,12 +75,12 @@ impl DownloadFile {
 }
 
 impl IndexedFile {
-  fn id(&self) -> Option<FileId> {
+  pub(crate) fn id(&self) -> Option<FileId> {
     let id = self.curseforge.as_ref()?;
     Some((id.project.parse().ok()?, id.file.parse().ok()?))
   }
 
-  fn into_download(self, id: FileId) -> Option<(DownloadFile, Url)> {
+  pub(crate) fn into_download(self, id: FileId) -> Option<(DownloadFile, Url)> {
     if self.serveronly == Some(true) {
       return None;
     }
@@ -174,10 +174,14 @@ fn matching_project(projects: &[Project], title: &str) -> Option<u64> {
     return exact_matches.next().is_none().then_some(project.id);
   }
   let mut matches = projects.iter().filter(|project| {
-    project
-      .name
+    let name = project.name.trim();
+    name
       .split_once(" - ")
-      .is_some_and(|(name, _)| name.trim().eq_ignore_ascii_case(title))
+      .is_some_and(|(base, _)| base.trim().eq_ignore_ascii_case(title))
+      || name
+        .strip_suffix(')')
+        .and_then(|name| name.rsplit_once(" ("))
+        .is_some_and(|(base, _)| base.trim().eq_ignore_ascii_case(title))
   });
   matches
     .next()
@@ -193,12 +197,22 @@ fn matching_version(
 ) -> Option<u64> {
   let normalized_filename = normalized_name(filename.trim_end_matches(".zip"));
   let expected_name = normalized_name(&format!("{title}{version}"));
-  versions
-    .iter()
-    .find(|item| {
-      let name = normalized_name(item.name.trim_end_matches(".zip"));
-      name == normalized_filename || name == expected_name
-    })
+  let normalized_version = normalized_name(version);
+  let mut matches = versions.iter().filter(|item| {
+    if item.private {
+      return false;
+    }
+    let label = item.name.trim().trim_end_matches(".zip");
+    let name = normalized_name(label);
+    // Bare version labels must retain separators: 1.21.5 and 1.2.15 are different releases.
+    if name == normalized_version {
+      return label.eq_ignore_ascii_case(version.trim());
+    }
+    !name.is_empty() && (name == normalized_filename || name == expected_name)
+  });
+  matches
+    .next()
+    .filter(|_| matches.next().is_none())
     .map(|item| item.id)
 }
 
@@ -229,8 +243,49 @@ fn plan_downloads(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurseForgeDownloadResult {
-  task_group: Option<String>,
-  remaining: usize,
+  pub task_group: Option<String>,
+  pub remaining: usize,
+  #[serde(skip)]
+  pub reused_group: bool,
+}
+
+pub(crate) async fn resolve_release(
+  client: &reqwest::Client,
+  pack: &crate::instance::helpers::modpack::curseforge::CurseForgeManifest,
+  filename: &str,
+  published_release: Option<(u64, u64)>,
+) -> SJMCLResult<crate::resource::helpers::curseforge::PackVersion> {
+  let (project, file_id) = if let Some(release) = published_release {
+    release
+  } else {
+    let version = pack
+      .version
+      .as_deref()
+      .filter(|version| !version.trim().is_empty())
+      .ok_or(InstanceError::CurseForgeDownloadUnavailable)?;
+    let search: Projects = metadata(
+      client
+        .get(format!("{INDEX}/search/popular"))
+        .query(&[("term", &pack.name)]),
+    )
+    .await?;
+    let project = matching_project(&search.packs, &pack.name)
+      .ok_or(InstanceError::CurseForgeDownloadUnavailable)?;
+    let mut release = None;
+    for page in 1..=MAX_VERSION_PAGES {
+      let list: Versions =
+        metadata(client.get(format!("{INDEX}/{project}/versions/all/{page}"))).await?;
+      release = matching_version(&list.versions, &pack.name, version, filename);
+      if release.is_some() || page >= list.pages {
+        break;
+      }
+    }
+    (
+      project,
+      release.ok_or(InstanceError::CurseForgeDownloadUnavailable)?,
+    )
+  };
+  pack_version(client, project, file_id).await
 }
 
 pub async fn download_files(
@@ -263,6 +318,7 @@ pub async fn download_files(
     return Ok(CurseForgeDownloadResult {
       task_group: None,
       remaining: 0,
+      reused_group: false,
     });
   }
   let pack = &import.pack;
@@ -273,45 +329,15 @@ pub async fn download_files(
     return Ok(CurseForgeDownloadResult {
       task_group: Some(task_group),
       remaining: 0,
+      reused_group: true,
     });
   }
   let client = app.state::<reqwest::Client>();
-  let (project, file_id) = if let Some(release) = published_release {
-    release
-  } else {
-    let version = pack
-      .version
-      .as_deref()
-      .filter(|version| !version.trim().is_empty())
-      .ok_or(InstanceError::CurseForgeDownloadUnavailable)?;
-    let search: Projects = metadata(
-      client
-        .get(format!("{INDEX}/search/popular"))
-        .query(&[("term", &pack.name)]),
-    )
-    .await
-    .map_err(|_| InstanceError::CurseForgeDownloadUnavailable)?;
-    let project = matching_project(&search.packs, &pack.name)
-      .ok_or(InstanceError::CurseForgeDownloadUnavailable)?;
-    let mut release = None;
-    for page in 1..=MAX_VERSION_PAGES {
-      let list: Versions = metadata(client.get(format!("{INDEX}/{project}/versions/all/{page}")))
-        .await
-        .map_err(|_| InstanceError::CurseForgeDownloadUnavailable)?;
-      release = matching_version(&list.versions, &pack.name, version, &filename);
-      if release.is_some() || page >= list.pages {
-        break;
-      }
-    }
-    (
-      project,
-      release.ok_or(InstanceError::CurseForgeDownloadUnavailable)?,
-    )
+  let pending = app.state::<PendingPackIndex>();
+  let version = match published_release.and_then(|release| pending.take(release)) {
+    Some(version) => version,
+    None => resolve_release(&client, pack, &filename, published_release).await?,
   };
-  let version = pack_version(&client, project, file_id)
-    .await
-    .map_err(|_| InstanceError::CurseForgeDownloadUnavailable)?;
-
   let downloads = plan_downloads(version.files, &required)?;
   tokio::fs::create_dir_all(&cache).await?;
   let mut scheduled = 0;
@@ -371,6 +397,7 @@ pub async fn download_files(
   Ok(CurseForgeDownloadResult {
     task_group,
     remaining: total.saturating_sub(found + downloaded + scheduled),
+    reused_group: false,
   })
 }
 
@@ -382,6 +409,41 @@ mod tests {
   use crate::instance::helpers::modpack::curseforge::downloads::{
     IndexedFile, Project, Version, matching_project, matching_version, plan_downloads,
   };
+
+  #[test]
+  fn matches_only_a_unique_project_when_the_export_omits_a_subtitle() {
+    let projects: Vec<Project> = serde_json::from_value(json!([
+      {"id": 1, "name": "Confluence: Journey's Start (Terraria ModPack)"},
+      {"id": 2, "name": "Confluence: Journey's Start Plus"},
+      {"id": 3, "name": "Confluence: Journey's Start (Alternate)"},
+      {"id": 4, "name": "Confluence: Journey's Start"}
+    ]))
+    .unwrap();
+    let title = "Confluence: Journey's Start";
+    assert_eq!(matching_project(&projects[..2], title), Some(1));
+    assert_eq!(matching_project(&projects[..3], title), None);
+    assert_eq!(matching_project(&projects, title), Some(4));
+    assert_eq!(matching_project(&projects, "Confluence"), None);
+  }
+
+  #[test]
+  fn matches_a_unique_public_version_without_dropping_version_separators() {
+    let versions: Vec<Version> = serde_json::from_value(json!([
+      {"id": 1, "name": "1.21.5-3.13"},
+      {"id": 2, "name": "1.2.15-3.13", "private": true},
+      {"id": 3, "name": "1.2.15-3.13"},
+      {"id": 4, "name": "1.2.15-3.13"}
+    ]))
+    .unwrap();
+    for filename in ["renamed.zip", "1.2.15-3.13.zip"] {
+      let resolve = |list: &[Version]| {
+        matching_version(list, "Confluence: Journey's Start", "1.2.15-3.13", filename)
+      };
+      assert_eq!(resolve(&versions[..2]), None);
+      assert_eq!(resolve(&versions[..3]), Some(3));
+      assert_eq!(resolve(&versions), None);
+    }
+  }
 
   #[test]
   fn resolves_the_exact_pack_and_version_from_export_metadata() {

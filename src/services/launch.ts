@@ -6,10 +6,31 @@ import { responseHandler } from "@/utils/response";
 
 export const GAME_PROCESS_OUTPUT_EVENT = "launch:game-process-output";
 
+export interface MinecraftGameInfo {
+  game: "dungeons" | "dungeons2" | "legends" | "storyMode" | "storyMode2";
+  status: "store" | "steam" | "missing" | "incomplete" | "error";
+}
+
 /**
  * Service class for launching process.
  */
 export class LaunchService {
+  static isBedrockInstalled(): Promise<boolean> {
+    return invoke("is_bedrock_installed");
+  }
+
+  static launchBedrock(): Promise<void> {
+    return invoke("launch_bedrock");
+  }
+
+  static listMinecraftGames(): Promise<MinecraftGameInfo[]> {
+    return invoke("list_minecraft_games");
+  }
+
+  static launchMinecraftGame(game: MinecraftGameInfo["game"]): Promise<void> {
+    return invoke("launch_minecraft_game", { game });
+  }
+
   /**
    * Launching Step 1: select suitable Java runtime environment for the specified instance.
    * At this step, pass the ID of the instance to be launched (which may not be the same as the selected instance ID), and no further input is required afterwards.

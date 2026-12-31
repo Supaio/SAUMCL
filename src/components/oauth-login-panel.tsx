@@ -44,9 +44,11 @@ const OAuthLoginPanel: React.FC<OAuthLoginPanelProps> = ({
               {authCode}
             </Heading>
           )}
-          <Text fontSize="sm">
-            {t(`AddPlayerModal.oauthCommon.description.${localeSuffix}`)}
-          </Text>
+          {authCode && (
+            <Text fontSize="sm">
+              {t("AddPlayerModal.oauthCommon.description.next")}
+            </Text>
+          )}
           <Button
             colorScheme={primaryColor}
             onClick={callback}
@@ -57,14 +59,9 @@ const OAuthLoginPanel: React.FC<OAuthLoginPanelProps> = ({
         </VStack>
       </Card>
       {authType === PlayerType.Microsoft && (
-        <VStack align="stretch" spacing={1}>
-          <Text fontSize="sm">
-            {t("AddPlayerModal.oauthCommon.launcherAccountNotice")}
-          </Text>
-          <Text fontSize="xs" className="secondary-text">
-            {t("AddPlayerModal.oauthCommon.microsoftApplicationNotice")}
-          </Text>
-        </VStack>
+        <Text fontSize="xs" className="secondary-text">
+          {t("AddPlayerModal.oauthCommon.microsoftApplicationNotice")}
+        </Text>
       )}
     </VStack>
   );

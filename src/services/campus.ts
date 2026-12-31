@@ -10,15 +10,23 @@ export interface CampusInstallStatus {
 }
 
 export class CampusService {
+  static installed(profile: CampusDraft): Promise<string | null> {
+    return invoke("installed_campus_client", { profile });
+  }
+
   static prepare(
     profile: CampusDraft,
     requestId: string,
-    preferredInstanceId?: string
+    preferredInstanceId?: string,
+    localOnly = false,
+    preloadOnly = false
   ): Promise<string> {
     return invoke("prepare_campus_client", {
       profile,
       requestId,
       preferredInstanceId: preferredInstanceId ?? null,
+      localOnly,
+      preloadOnly,
     });
   }
 

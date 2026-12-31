@@ -42,6 +42,7 @@ use crate::instance::helpers::modpack::export::{
 use crate::instance::helpers::modpack::import::{
   ModpackMetaInfo, extract_overrides, get_download_params,
 };
+use crate::instance::helpers::modpack::upgrade::{ModpackUpgradeOptions, copy_saves_for_upgrade};
 use crate::instance::helpers::mods::common::{
   check_potential_incompatibility, compress_icon, discover_local_mod_paths, get_mod_info_from_dir,
   get_mod_info_from_jar,
@@ -1076,6 +1077,7 @@ pub async fn create_instance(
   is_install_fabric_api: Option<bool>,
   is_install_qf_api: Option<bool>,
   modpack_version: Option<String>,
+  upgrade: Option<ModpackUpgradeOptions>,
 ) -> SJMCLResult<()> {
   create_instance_with_options(
     app,
@@ -1093,6 +1095,8 @@ pub async fn create_instance(
     None,
     false,
     None,
+    upgrade,
+    false,
   )
   .await
   .map(|_| ())
@@ -1115,28 +1119,57 @@ pub(crate) async fn create_instance_with_options(
   spec_game_config: Option<GameConfig>,
   force_auto_download_java: bool,
   curseforge: Option<CurseForgeImport>,
+  upgrade: Option<ModpackUpgradeOptions>,
+  is_campus: bool,
 ) -> SJMCLResult<String> {
   let client = app.state::<reqwest::Client>();
-  let is_campus = spec_game_config.is_some() && curseforge.is_none();
   let is_modpack = modpack_path.is_some() || curseforge.is_some();
+  let source = if let Some(upgrade) = &upgrade {
+    if !is_modpack {
+      return Err(InstanceError::InvalidSourcePath.into());
+    }
+    validate_instance_name(&name)?;
+    let instances = app.state::<Mutex<HashMap<String, Instance>>>();
+    Some(
+      instances
+        .lock()?
+        .get(&upgrade.instance_id)
+        .ok_or(InstanceError::InstanceNotFoundByID)?
+        .clone(),
+    )
+  } else {
+    None
+  };
+  let spec_game_config = if upgrade.is_some() {
+    let mut config = spec_game_config.unwrap_or_else(|| get_global_game_config(&app));
+    config.version_isolation = true;
+    config.game_java.auto = true;
+    Some(config)
+  } else {
+    spec_game_config
+  };
   let launcher_config_state = app.state::<Mutex<LauncherConfig>>();
   // Get priority list
   let (priority_list, auto_download_java) = {
     let launcher_config = launcher_config_state.lock()?;
     (
       get_source_priority_list(&launcher_config),
-      force_auto_download_java || launcher_config.general.functionality.auto_download_java,
+      force_auto_download_java
+        || upgrade.is_some()
+        || launcher_config.general.functionality.auto_download_java,
     )
   };
 
   // Ensure the instance name is unique
   let version_path = directory.dir.join("versions").join(&name);
-  if let Some(pack) = &curseforge {
+  if curseforge.is_some() || upgrade.is_some() {
     let versions = version_path
       .parent()
       .ok_or(InstanceError::InvalidSourcePath)?;
     fs::create_dir_all(versions)?;
-    pack.validate_target(&versions.canonicalize()?.join(&name))?;
+    if let Some(pack) = &curseforge {
+      pack.validate_target(&versions.canonicalize()?.join(&name))?;
+    }
     if let Err(error) = fs::create_dir(&version_path) {
       if error.kind() == std::io::ErrorKind::AlreadyExists {
         return Err(InstanceError::ConflictNameError.into());
@@ -1331,6 +1364,29 @@ pub(crate) async fn create_instance_with_options(
     let path = PathBuf::from(modpack_path);
     let file = fs::File::open(&path).map_err(|_| InstanceError::FileNotFoundError)?;
     task_params.extend(get_download_params(&app, &file, &version_path).await?);
+  }
+
+  if let Some(source) = source
+    && upgrade.is_some_and(|options| options.copy_saves)
+  {
+    let app = app.clone();
+    let destination = version_path.join("saves");
+    let reserved_worlds = task_params
+      .iter()
+      .filter_map(|task| {
+        let PTaskParam::Download(download) = task;
+        let mut path = download.dest.strip_prefix(&version_path).ok()?.iter();
+        if !path.next()?.to_str()?.eq_ignore_ascii_case("saves") {
+          return None;
+        }
+        Some(path.next()?.to_string_lossy().to_lowercase())
+      })
+      .collect();
+    tauri::async_runtime::spawn_blocking(move || {
+      copy_saves_for_upgrade(&app, &source, &destination, &reserved_worlds)
+    })
+    .await
+    .map_err(|_| InstanceError::FileCopyFailed)??;
   }
 
   let downloads = schedule_progressive_task_group(
@@ -1831,6 +1887,7 @@ pub async fn install_curseforge_zip(
   name: String,
   description: String,
   icon_src: String,
+  upgrade: Option<ModpackUpgradeOptions>,
 ) -> SJMCLResult<()> {
   validate_instance_name(&name)?;
   let state = app.state::<CurseForgeImportState>();
@@ -1885,6 +1942,8 @@ pub async fn install_curseforge_zip(
     Some(config),
     true,
     Some(pack),
+    upgrade,
+    false,
   )
   .await
   .map(|_| ())

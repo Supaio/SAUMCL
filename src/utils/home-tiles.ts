@@ -7,6 +7,7 @@ import type {
 } from "@/models/home-tiles";
 
 export const HOME_TILE_GAP = 8;
+const MIN_TILE_GAP = HOME_TILE_GAP / 2;
 const limit = (value: number, minimum: number, maximum: number) =>
   Math.min(maximum, Math.max(minimum, value));
 
@@ -38,13 +39,14 @@ export function parseHomeTileLayout(value: unknown): HomeTilePreferences {
 
 export function homeTilesOverlap(
   left: HomeTileRect,
-  right: HomeTileRect
+  right: HomeTileRect,
+  gap = MIN_TILE_GAP
 ): boolean {
   return (
-    left.x < right.x + right.width + HOME_TILE_GAP &&
-    left.x + left.width + HOME_TILE_GAP > right.x &&
-    left.y < right.y + right.height + HOME_TILE_GAP &&
-    left.y + left.height + HOME_TILE_GAP > right.y
+    left.x < right.x + right.width + gap &&
+    left.x + left.width + gap > right.x &&
+    left.y < right.y + right.height + gap &&
+    left.y + left.height + gap > right.y
   );
 }
 
@@ -54,13 +56,34 @@ export function fitHomeTile(
   bounds: { width: number; height: number }
 ): HomeTileRect | null {
   if (rect.width > bounds.width || rect.height > bounds.height) return null;
+  const preferred = fitWithGap(rect, others, bounds, HOME_TILE_GAP);
+  const distance = (tile: HomeTileRect | null) =>
+    tile ? Math.hypot(tile.x - rect.x, tile.y - rect.y) : Infinity;
+  const drift = distance(preferred);
+  if (drift < HOME_TILE_GAP) return preferred;
+
+  // A slot can miss the usual gutters by a pixel. Keep the widest gap that
+  // avoids a jump to another row or column without resizing any tile.
+  for (let gap = HOME_TILE_GAP - 1; gap >= MIN_TILE_GAP; gap--) {
+    const closer = fitWithGap(rect, others, bounds, gap);
+    if (closer && distance(closer) + HOME_TILE_GAP <= drift) return closer;
+  }
+  return preferred;
+}
+
+function fitWithGap(
+  rect: HomeTileRect,
+  others: HomeTileRect[],
+  bounds: { width: number; height: number },
+  gap: number
+): HomeTileRect | null {
   const xs = new Set([
     limit(rect.x, 0, bounds.width - rect.width),
     0,
     bounds.width - rect.width,
     ...others.flatMap((other) => [
-      other.x - rect.width - HOME_TILE_GAP,
-      other.x + other.width + HOME_TILE_GAP,
+      other.x - rect.width - gap,
+      other.x + other.width + gap,
     ]),
   ]);
   const ys = new Set([
@@ -68,8 +91,8 @@ export function fitHomeTile(
     0,
     bounds.height - rect.height,
     ...others.flatMap((other) => [
-      other.y - rect.height - HOME_TILE_GAP,
-      other.y + other.height + HOME_TILE_GAP,
+      other.y - rect.height - gap,
+      other.y + other.height + gap,
     ]),
   ]);
   let nearest: HomeTileRect | null = null;
@@ -84,7 +107,8 @@ export function fitHomeTile(
       )
         continue;
       const candidate = { ...rect, x, y };
-      if (others.some((other) => homeTilesOverlap(candidate, other))) continue;
+      if (others.some((other) => homeTilesOverlap(candidate, other, gap)))
+        continue;
       const nextDistance = (x - rect.x) ** 2 + (y - rect.y) ** 2;
       if (nextDistance < distance) {
         nearest = candidate;
@@ -122,6 +146,29 @@ export function resolveHomeTiles(
   bounds: { width: number; height: number }
 ): { tiles: HomeTileLayout; height: number } {
   if (bounds.width <= 0 || bounds.height <= 0) return { tiles: {}, height: 0 };
+  if (definitions.length && !definitions.some(({ id }) => preferences[id])) {
+    const tiles: HomeTileLayout = {};
+    const width = Math.min(
+      bounds.width,
+      Math.max(...definitions.map((tile) => tile.defaultWidth))
+    );
+    const gap = Math.min(
+      HOME_TILE_GAP,
+      Math.floor(bounds.height / definitions.length)
+    );
+    const heights = allocateSizes(
+      definitions.map((tile) => tile.defaultHeight),
+      definitions.map((tile) => tile.minHeight),
+      bounds.height - gap * (definitions.length - 1)
+    );
+    let y = 0;
+    definitions.forEach(({ id }, index) => {
+      const height = Math.floor(heights[index]);
+      tiles[id] = { x: 0, y, width, height };
+      y += height + gap;
+    });
+    return { tiles, height: bounds.height };
+  }
   const saved: HomeTileLayout = {};
   for (const definition of definitions) {
     const { x, y, width, height } = preferences[definition.id] ?? {};
@@ -286,13 +333,16 @@ export function changeHomeTileRect(
             bounds.height - rect.y
           ),
   };
+  // A tile fitted into a narrow slot must still resize along its free edge.
+  const resizeGap = (other: HomeTileRect) =>
+    homeTilesOverlap(rect, other, HOME_TILE_GAP) ? MIN_TILE_GAP : HOME_TILE_GAP;
   const widths =
     operation === "height"
       ? [next.width]
       : [
           next.width,
           rect.width,
-          ...others.map((other) => other.x - rect.x - HOME_TILE_GAP),
+          ...others.map((other) => other.x - rect.x - resizeGap(other)),
         ];
   const heights =
     operation === "width"
@@ -300,7 +350,7 @@ export function changeHomeTileRect(
       : [
           next.height,
           rect.height,
-          ...others.map((other) => other.y - rect.y - HOME_TILE_GAP),
+          ...others.map((other) => other.y - rect.y - resizeGap(other)),
         ];
   const candidates = widths
     .flatMap((width) => heights.map((height) => ({ ...next, width, height })))
@@ -310,7 +360,9 @@ export function changeHomeTileRect(
         candidate.width <= next.width &&
         candidate.height >= Math.min(rect.height, definition.minHeight) &&
         candidate.height <= next.height &&
-        !others.some((other) => homeTilesOverlap(candidate, other))
+        !others.some((other) =>
+          homeTilesOverlap(candidate, other, resizeGap(other))
+        )
     );
   candidates.sort(
     (left, right) =>

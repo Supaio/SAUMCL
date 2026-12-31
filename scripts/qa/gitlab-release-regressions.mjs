@@ -4,6 +4,7 @@ import {
   buildGitlabFeed,
   githubMirrorAssets,
   normalizeNotes,
+  releaseInfo,
   textHash,
   validateManifest,
   versionLabel,
@@ -25,6 +26,17 @@ test("GitLab release names use the exact user-facing version order", () => {
   assert.equal(versionLabel("19.3.1-indev.gl"), "Indev GL 19.3.1");
   assert.equal(versionLabel("19.4.0-indev"), "Indev 19.4");
   assert.throws(() => versionLabel("19.4.0"));
+});
+
+test("GitHub and GitLab share the exact Indev tag, title and notes path", () => {
+  assert.deepEqual(releaseInfo("19.5.0-indev"), {
+    tag: "v19.5.0-indev",
+    title: "Indev 19.5",
+    notes: "docs/releases/indev-19.5.0.md",
+  });
+  assert.equal(releaseInfo("19.5.1-indev").title, "Indev 19.5.1");
+  assert.equal(releaseInfo(version).notes, "docs/releases/indev-gl-19.3.0.md");
+  assert.throws(() => releaseInfo("indev-19.5.0"));
 });
 
 test("the update feed uses permanent package URLs before a release tag exists", () => {
@@ -110,6 +122,7 @@ test("the mirror accepts only verified binaries from the approved GitHub release
   );
   for (const mutation of [
     { draft: true },
+    { tag_name: "indev-19.4.0" },
     { target_commitish: "c".repeat(40) },
     { body: "Unapproved text" },
     { assets: [release.assets[0]] },

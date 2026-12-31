@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HOME_TILE_DEFINITIONS } from "../../src/models/home-tiles.ts";
+import {
+  HOME_COMPACT_LAYOUT_KEY,
+  HOME_COMPACT_TILES,
+  HOME_TILES_LAYOUT_KEY,
+  HOME_TILE_DEFINITIONS,
+} from "../../src/models/home-tiles.ts";
 import {
   changeHomeTileRect,
   fitHomeTile,
@@ -30,12 +35,52 @@ const checkBoundsAndOverlap = ({ tiles, height }, bounds) => {
   }
 };
 
-test("default tiles sit side by side in a wide viewport", () => {
+test("the compact home panel has its own layout and ignores old placements", () => {
+  assert.notEqual(HOME_COMPACT_LAYOUT_KEY, HOME_TILES_LAYOUT_KEY);
+  const old = layout().tiles;
+  const result = resolveHomeTiles(HOME_COMPACT_TILES, old, wide);
+  assert.deepEqual(result.tiles, {
+    "home-compact": { x: 0, y: 0, width: 348, height: 121 },
+  });
+  assert.deepEqual(old, layout().tiles);
+});
+
+test("the single panel retains a custom size and position after a small window", () => {
+  const [panel] = HOME_COMPACT_TILES;
+  const original = resolveHomeTiles(HOME_COMPACT_TILES, {}, wide).tiles[
+    panel.id
+  ];
+  const resized = changeHomeTileRect(original, "both", 60, 35, panel, wide);
+  const moved = changeHomeTileRect(resized, "move", 440, 230, panel, wide);
+  const saved = parseHomeTileLayout({
+    schemaVersion: 1,
+    tiles: { [panel.id]: moved },
+  });
+  const small = { width: 248, height: 114 };
+  checkBoundsAndOverlap(
+    resolveHomeTiles(HOME_COMPACT_TILES, saved, small),
+    small
+  );
+  assert.deepEqual(resolveHomeTiles(HOME_COMPACT_TILES, saved, wide).tiles, {
+    "home-compact": { x: 440, y: 230, width: 408, height: 156 },
+  });
+});
+
+test("the legacy three-tile layout retains its left column and compact rewards tile", () => {
   const result = layout();
   checkBoundsAndOverlap(result, wide);
-  assert.equal(result.tiles[server.id].x, 0);
-  assert.ok(result.tiles[calendar.id].x >= server.defaultWidth);
-  assert.equal(result.tiles[calendar.id].y, 0);
+  const [servers, month, rewards] = HOME_TILE_DEFINITIONS.map(
+    ({ id }) => result.tiles[id]
+  );
+  assert.equal(servers.y, 0);
+  assert.equal(month.y, servers.height + 8);
+  assert.equal(rewards.y, month.y + month.height + 8);
+  assert.ok(rewards.height < servers.height && servers.height < month.height);
+  assert.ok(servers.width < wide.width / 2);
+  for (const tile of [servers, month, rewards]) {
+    assert.equal(tile.x, 0);
+    assert.equal(tile.width, servers.width);
+  }
 });
 
 test("tiles can sit eight pixels apart without being pushed down", () => {
@@ -147,6 +192,85 @@ test("a small overlap is corrected sideways without pushing the neighboring tile
   assert.deepEqual(neighbor, snapshot);
 });
 
+test("rewards fit a column one pixel short of two normal gaps and stay there after reload", () => {
+  const bounds = { width: 780, height: 570 };
+  const top = { x: 0, y: 0, width: 321, height: 147 };
+  const bottom = { x: 0, y: 289, width: 309, height: 259 };
+  const rewards = { x: 317, y: 155, width: 320, height: 127 };
+  const target = changeHomeTileRect(
+    rewards,
+    "move",
+    -317,
+    0,
+    HOME_TILE_DEFINITIONS[2],
+    bounds
+  );
+  const placed = fitHomeTile(target, [top, bottom], bounds);
+  assert.deepEqual(placed, { ...rewards, x: 0 });
+  const tiles = {
+    [server.id]: top,
+    [calendar.id]: bottom,
+    "home-rewards": placed,
+  };
+  const saved = parseHomeTileLayout(
+    JSON.parse(JSON.stringify({ schemaVersion: 1, tiles }))
+  );
+  const restored = layout(saved, bounds);
+  assert.deepEqual(restored.tiles, tiles);
+  checkBoundsAndOverlap(restored, bounds);
+  assert.deepEqual(
+    changeHomeTileRect(
+      placed,
+      "width",
+      20,
+      0,
+      HOME_TILE_DEFINITIONS[2],
+      bounds,
+      [top, bottom]
+    ),
+    { ...placed, width: 340 }
+  );
+  assert.deepEqual(
+    changeHomeTileRect(
+      placed,
+      "height",
+      0,
+      100,
+      HOME_TILE_DEFINITIONS[2],
+      bounds,
+      [top, bottom]
+    ),
+    { ...placed, height: 130 }
+  );
+});
+
+test("tight slots use the available spacing without allowing tiles to touch", () => {
+  const top = { x: 0, y: 0, width: 420, height: 150 };
+  const rewards = { x: 0, y: 161, width: 420, height: 100 };
+  for (let spare = 8; spare <= 16; spare++) {
+    const bottom = { x: 0, y: 250 + spare, width: 420, height: 300 };
+    const placed = fitHomeTile(rewards, [top, bottom], wide);
+    assert.equal(placed.x, 0);
+    assert.equal(placed.height, rewards.height);
+    assert.ok(placed.y - top.height >= Math.floor(spare / 2));
+    assert.ok(bottom.y - placed.y - placed.height >= Math.floor(spare / 2));
+  }
+  const tooClose = { x: 0, y: 257, width: 420, height: 300 };
+  const other = fitHomeTile(rewards, [top, tooClose], wide);
+  assert.ok(other.x >= 420 + 8);
+});
+
+test("keyboard steps can enter a tight slot without narrowing a normal gutter", () => {
+  const left = { x: 0, y: 0, width: 300, height: 150 };
+  const right = { x: 615, y: 0, width: 300, height: 150 };
+  const target = { x: 308, y: 150, width: 300, height: 130 };
+  assert.deepEqual(fitHomeTile(target, [left, right], wide), target);
+  assert.deepEqual(fitHomeTile({ ...target, x: 304, y: 0 }, [left], wide), {
+    ...target,
+    y: 0,
+  });
+});
+
 test("a distant move uses the nearest free position and preserves its neighbor", () => {
   const neighbor = { x: 0, y: 0, width: 420, height: 240 };
   const rect = { x: 400, y: 100, width: 360, height: 420 };
@@ -183,14 +307,23 @@ test("resizing stops at neighboring edges without moving either tile", () => {
   assert.equal(corner.height, 320);
 });
 
-test("a medium viewport narrows both tiles to keep them side by side", () => {
-  const bounds = { width: 800, height: 500 };
-  const result = layout({}, bounds);
-  checkBoundsAndOverlap(result, bounds);
-  assert.equal(result.tiles[server.id].y, 0);
-  assert.equal(result.tiles[calendar.id].y, 0);
-  assert.ok(result.tiles[server.id].width >= server.minWidth);
-  assert.ok(result.tiles[calendar.id].width >= calendar.minWidth);
+test("the default column adapts to short and narrow windows without a page scrollbar", () => {
+  for (const bounds of [
+    narrow,
+    { width: 800, height: 500 },
+    { width: 336, height: 345 },
+  ]) {
+    const result = layout({}, bounds);
+    checkBoundsAndOverlap(result, bounds);
+    let top = 0;
+    for (const { id } of HOME_TILE_DEFINITIONS) {
+      const rect = result.tiles[id];
+      assert.equal(rect.x, 0);
+      assert.equal(rect.y, top);
+      assert.ok(rect.height > 0);
+      top += rect.height + 8;
+    }
+  }
 });
 
 test("window shrink clamps and separates tiles without overwriting preferences", () => {

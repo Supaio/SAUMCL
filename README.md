@@ -6,7 +6,7 @@
 
 ## Download
 
-Download **Indev 19.4** from [GitHub Releases](https://github.com/Supaio/SAUMCL/releases/latest) or [GitLab Releases](https://gitlab.com/Supaio/saumcl/-/releases/permalink/latest).
+Download **Indev 19.5** from [GitHub Releases](https://github.com/Supaio/SAUMCL/releases/latest) or [GitLab Releases](https://gitlab.com/Supaio/saumcl/-/releases/permalink/latest).
 
 - Windows x64: `SAUMCL.exe`.
 - Linux x64: `SAUMCL`; run `chmod +x ./SAUMCL` before launching.

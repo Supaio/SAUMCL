@@ -225,7 +225,7 @@ export const defaultGameConfig: GameConfig = {
     processPriority: "normal",
   },
   versionIsolation: true,
-  launcherVisibility: "startHidden",
+  launcherVisibility: "runningHidden",
   displayGameLog: false,
   advancedOptions: {
     enabled: false,

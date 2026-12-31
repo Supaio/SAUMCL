@@ -1,15 +1,11 @@
 import { Flex, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
-import { HomeTileBoard } from "@/components/common/home-tile";
 import HomeWidgetContainer from "@/components/extension/home-widget-container";
 import HomeButtonGroup from "@/components/home-button-group";
+import HomeCompactPanel from "@/components/home-compact-panel";
 import HomeDateQuote from "@/components/home-date-quote";
-import HomeRewardsCard from "@/components/home-rewards-card";
-import HomeServersCard from "@/components/home-servers-card";
 import LaunchInterfaceB from "@/components/launch-interface-b";
-import PlaytimeCalendarCard from "@/components/playtime-calendar-card";
 import { useLauncherConfig } from "@/contexts/config";
-import { HOME_TILE_DEFINITIONS } from "@/models/home-tiles";
 
 const LaunchPage = () => {
   const { config } = useLauncherConfig();
@@ -63,13 +59,9 @@ const LaunchInterfaceA = () => {
           minH={0}
           flex={1}
           gap={4}
-          direction={{ base: "column-reverse", xl: "row" }}
+          sx={{ "& > #home-date-quote": { width: "clamp(168px, 32%, 280px)" } }}
         >
-          <HomeTileBoard definitions={HOME_TILE_DEFINITIONS}>
-            <HomeServersCard />
-            <PlaytimeCalendarCard />
-            <HomeRewardsCard />
-          </HomeTileBoard>
+          <HomeCompactPanel />
           <HomeDateQuote />
         </Flex>
         <HomeWidgetContainer maxWidth={maxWidgetWidth} />

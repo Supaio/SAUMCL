@@ -10,6 +10,7 @@ import {
   LocalModInfo,
   ModpackFileList,
   ModpackMetaInfo,
+  ModpackUpgradeOptions,
   ResourcePackInfo,
   SchematicInfo,
   ScreenshotInfo,
@@ -57,7 +58,8 @@ export class InstanceService {
     directory: GameDirectory,
     name: string,
     description: string,
-    iconSrc: string
+    iconSrc: string,
+    upgrade?: ModpackUpgradeOptions
   ): Promise<void> {
     return invoke("install_curseforge_zip", {
       path,
@@ -66,6 +68,7 @@ export class InstanceService {
       name,
       description,
       iconSrc,
+      upgrade,
     });
   }
 
@@ -107,7 +110,8 @@ export class InstanceService {
     modpackPath?: string,
     isInstallFabricApi?: boolean,
     isInstallQfApi?: boolean,
-    modpackVersion?: string
+    modpackVersion?: string,
+    upgrade?: ModpackUpgradeOptions
   ): Promise<InvokeResponse<null>> {
     return await invoke("create_instance", {
       directory,
@@ -121,6 +125,7 @@ export class InstanceService {
       isInstallFabricApi,
       isInstallQfApi,
       modpackVersion,
+      upgrade,
     });
   }
 

@@ -211,19 +211,14 @@
       }
     },
     "oauthCommon": {
-      "launcherAccountNotice": "一次 Microsoft 登入即可使用 SAUMCL 和 Minecraft Java 版。維護人員可在登入後綁定個人 Key。",
-      "microsoftApplicationNotice": "Microsoft 帳號驗證沿用 SJMCL 的 OAuth 應用，微軟授權頁面會顯示原專案的應用名稱。",
+      "microsoftApplicationNotice": "授權頁會顯示 SJMCL，SAUMCL 沿用其登入應用程式。",
       "description": {
-        "start": {
-          "3rdparty": "此認證源支援 Yggdrasil Connect 規範提案",
-          "microsoft": "SAUMCL 支援微軟 OAuth 2.0 裝置許可權授予流"
-        },
-        "next": "請點選繼續登入按鈕跳轉登入頁面，輸入以上程式碼（已自動複製）"
+        "next": "在登入頁輸入上方已複製的代碼。"
       },
       "button": {
         "start": {
-          "3rdparty": "開始 OAuth 登入",
-          "microsoft": "開始微軟登入"
+          "3rdparty": "網頁登入",
+          "microsoft": "使用 Microsoft 登入"
         },
         "next": "繼續登入"
       }
@@ -277,7 +272,10 @@
   },
   "AnnouncementBanner": {
     "title": "社群公告",
-    "details": "檢視公告"
+    "details": "展開",
+    "collapse": "收合",
+    "dismiss": "本次隱藏此公告",
+    "cached": "快取"
   },
   "AppearanceSettingsPage": {
     "theme": {
@@ -296,7 +294,7 @@
         },
         "useLiquidGlassDesign": {
           "title": "液態玻璃效果",
-          "description": "啟用後，部分介面將使用「液態玻璃」效果，這可能會影響效能"
+          "description": "可能影響效能"
         },
         "headNavStyle": {
           "title": "左側導覽欄樣式",
@@ -307,12 +305,11 @@
           }
         },
         "showHomeGlobe": {
-          "title": "顯示地球儀",
-          "description": "在首頁日期與名言下方顯示可旋轉的地球儀"
+          "title": "顯示地球儀"
         },
         "cowSceneCollision": {
           "title": "更真實的物理放牛",
-          "description": "開啟後，主頁各元素將參與牛的物理碰撞，並根據可用空間調整可放置牛的數量上限。"
+          "description": "僅限介面 A。牛會與首頁元素碰撞，數量上限隨可用空間變化。"
         }
       }
     },
@@ -371,23 +368,24 @@
   "CampusClientModal": {
     "title": "準備校服用戶端",
     "version": "用戶端版本：{{version}}",
-    "description": "正在準備校服所需的整合包、執行庫與 Java，完成後將啟動遊戲並連線校服。首次下載可能需要較長時間。",
-    "preserveData": "更新會建立獨立實例，保留舊實例、存檔和設定。關閉此視窗會取消準備，不會啟動遊戲。",
+    "description": "準備完成後會自動啟動遊戲並連線至校服。",
+    "preloadDescription": "提前下載並安裝整合包，開服後可一鍵進入校服。",
+    "preserveData": "更新會建立新實例，保留舊實例和存檔。關閉視窗將取消安裝。",
     "retry": "重試",
     "continue": "繼續進入校服",
     "errors": {
       "INVALID_CAMPUS_CONFIG": "校服設定無效，請聯絡維護人員檢查。",
       "CAMPUS_UNAVAILABLE": "校服未開放、正在維護或本周目已結束。",
-      "INSTALL_BUSY": "另一個校服準備任務尚未結束，請稍後重試。",
+      "INSTALL_BUSY": "正在準備校服用戶端，請稍後重試。",
       "MISSING_PACK_URL": "維護人員尚未填寫整合包下載位址。",
       "PACK_VERSION_REQUIRED": "維護人員尚未填寫整合包版本。",
       "NO_GAME_DIRECTORY": "請先新增一個可寫入的遊戲目錄。",
-      "PACK_DOWNLOAD_FAILED": "整合包下載失敗，請檢查網路、下載代理及下載位址後重試。",
+      "PACK_DOWNLOAD_FAILED": "整合包下載失敗，請檢查網路後重試。",
       "PACK_WRITE_FAILED": "無法儲存整合包，請檢查磁碟空間和寫入權限。",
       "PACK_READ_FAILED": "無法讀取整合包，請重試或聯絡維護人員。",
       "PACK_TOO_LARGE": "整合包超出安裝大小限制，請聯絡維護人員。",
-      "PACK_FORMAT_UNSUPPORTED": "整合包格式無效或不受支援。請提供 Modrinth（.mrpack）或 MultiMC 用戶端 ZIP 直連。",
-      "PACK_HASH_MISMATCH": "整合包驗證值與維護設定不一致，已停止安裝，請聯絡維護人員。",
+      "PACK_FORMAT_UNSUPPORTED": "請選擇 CurseForge、Modrinth 或 MultiMC 用戶端整合包。",
+      "PACK_HASH_MISMATCH": "整合包驗證失敗，已停止安裝。請聯絡維護人員。",
       "PACK_UNSAFE_PATH": "整合包包含不安全的檔案路徑，已停止安裝。",
       "PACK_VERSION_MISMATCH": "整合包中的 Minecraft 或載入器版本與校服設定不一致。",
       "VERSION_FETCH_FAILED": "無法取得 Minecraft 版本資訊，請檢查網路後重試。",
@@ -397,10 +395,16 @@
       "PREFERENCES_FAILED": "無法複製舊實例的偏好設定，舊實例未被修改。",
       "INSTALL_FAILED": "用戶端安裝未完成，請檢查磁碟空間、遊戲目錄及下載任務後重試。",
       "CANCELLED": "已取消準備，未啟動遊戲。",
-      "CONFIG_CHANGED": "維護人員已更新校服用戶端設定，請重試以準備新版本。",
+      "CONFIG_CHANGED": "校服用戶端已更新，請重試。",
+      "SYNC_FAILED": "暫時無法核對校服設定，請稍後重試。",
       "COW_BLOCKED": "牛已超過啟動限制，請按 Esc 清空後繼續。",
       "INSTANCE_NOT_READY": "尚未找到安裝完成的校服實例，請重試。",
-      "UNKNOWN": "準備校服用戶端失敗，請稍後重試。"
+      "UNKNOWN": "準備校服用戶端失敗，請稍後重試。",
+      "LOCAL_FILE_MISSING": "找不到本機檔案或檔案已損毀，請重新選擇。",
+      "CURSEFORGE_FILES_MISSING": "未能取得所有 CurseForge 必要檔案，請重試或聯絡維護人員。",
+      "EXTRA_MOD_FAILED": "追加模組下載或驗證失敗，請重試。",
+      "EXTRA_MOD_CONFLICT": "追加模組與現有檔案同名，已停止安裝。",
+      "INVALID_MOD": "無法辨識模組，請選擇有效的模組 JAR 檔案。"
     },
     "phases": {
       "preparing": "準備安裝",
@@ -411,7 +415,105 @@
       "loader": "安裝模組載入器",
       "complete": "用戶端已就緒",
       "cancelled": "已取消",
-      "failed": "準備失敗"
+      "failed": "準備失敗",
+      "resolvingMods": "準備 CurseForge 必要檔案",
+      "extraMods": "安裝追加模組"
+    }
+  },
+  "CampusPack": {
+    "add": "新增模組",
+    "back": "返回",
+    "base": "基礎整合包",
+    "checkExtras": "新包與追加模組有衝突，請先核對版本並移除不相容的模組。",
+    "chooseFirst": "選擇整合包或讀取直連後可查看清單。",
+    "clear": "移除整合包",
+    "clearWarning": "從草稿移除整合包和所有追加模組？已安裝的實例和存檔會保留。",
+    "configDetails": "設定詳情",
+    "count": "內含 {{base}} · 追加 {{extra}}",
+    "details": "模組清單",
+    "duplicate": "{{name}} 已在追加清單中。",
+    "extra": "校服追加",
+    "filter": "搜尋模組名稱或檔名",
+    "inPack": "整合包已包含 {{name}}。",
+    "included": "整合包內含",
+    "inspect": "讀取整合包",
+    "inspecting": "正在讀取整合包…",
+    "limit": "最多追加 100 個模組。",
+    "local": "本機",
+    "localMod": "本機 JAR",
+    "localOnly": "整合包含本機檔案，僅可在本機預覽。",
+    "localPack": "本機整合包",
+    "lookupFailed": "讀取失敗，請檢查網路後重試。",
+    "modSearch": "搜尋 {{source}} 模組",
+    "more": "載入更多",
+    "noExtras": "暫無追加模組",
+    "noIncluded": "未辨識到內含模組",
+    "noResults": "沒有符合的模組或整合包",
+    "noVersions": "沒有相容的版本",
+    "packSearch": "搜尋整合包",
+    "preload": "維護期間開放預先下載",
+    "preloadOff": "預先下載已關閉",
+    "remove": "移除 {{name}}",
+    "search": "搜尋",
+    "useMod": "新增",
+    "verification": "檔案驗證",
+    "check": {
+      "title": "整合包完整性檢查",
+      "pending": "未檢查",
+      "reading": "正在讀取整合包…",
+      "checking": "正在驗證檔案…",
+      "passed": "已通過 · {{total}} 項",
+      "failed": "{{total}} 項未通過",
+      "expired": "檢查已過期",
+      "notice": "將下載並驗證整合包和用戶端所需檔案，可能消耗較多流量。",
+      "start": "開始檢查",
+      "retry": "重新檢查",
+      "review": "核對發布內容",
+      "errors": {
+        "CHECK_BUSY": "已有檢查正在進行。",
+        "CHECK_RESTRICTED": "下載受限，請更換可公開下載的版本。",
+        "CHECK_MISSING": "找不到檔案，請更換版本或下載網址。",
+        "CHECK_RATE_LIMIT": "下載請求過於頻繁，請稍後重試。",
+        "CHECK_UNAVAILABLE": "無法確認此檔案可供玩家下載，請重試或更換版本。",
+        "PACK_HASH_MISMATCH": "檔案大小或校驗值不符，請核對檔案版本。",
+        "PACK_DOWNLOAD_FAILED": "下載失敗，請檢查網路和下載網址。",
+        "EXTRA_MOD_CONFLICT": "檔案名稱或內容重複，請核對模組清單。",
+        "PACK_FORMAT_UNSUPPORTED": "整合包格式或檔案資訊無效。",
+        "INVALID_CAMPUS_CONFIG": "請檢查校服位址、版本和模組資訊。",
+        "PACK_VERSION_REQUIRED": "請填寫整合包版本。",
+        "CURSEFORGE_FILES_MISSING": "找不到清單指定的 CurseForge 檔案，請核對整合包版本。",
+        "MISSING_PACK_URL": "請先選擇整合包。"
+      }
+    },
+    "hosting": {
+      "title": "本機模擬託管",
+      "unpublished": "未發佈",
+      "check": "檢查檔案",
+      "upload": "模擬託管",
+      "download": "模擬玩家預先下載",
+      "restage": "重新模擬託管",
+      "retry": "重試",
+      "repeat": "重新檢查",
+      "summary": "{{total}} 個檔案 · {{size}} · 查看驗證值",
+      "configId": "模擬設定",
+      "reused": "已重用",
+      "external": "僅驗證本機檔案，已略過 {{total}} 個線上資源。",
+      "running": {
+        "check": "正在檢查",
+        "upload": "正在模擬託管",
+        "download": "正在驗證副本"
+      },
+      "done": {
+        "check": "檔案與可用空間檢查通過",
+        "upload": "已產生本機模擬設定",
+        "download": "預先下載副本驗證通過"
+      }
+    },
+    "sources": {
+      "direct": "下載直連",
+      "local": "本機",
+      "modrinth": "Modrinth",
+      "curseforge": "CurseForge"
     }
   },
   "ChangeLoaderModal": {
@@ -467,7 +569,7 @@
     }
   },
   "ComingSoonSign": {
-    "text": "該頁面暫未開放，敬請期待"
+    "text": "暫未開放"
   },
   "Community": {
     "edition": {
@@ -494,10 +596,9 @@
       "earnUntil": "取得資格 / 領取截止",
       "redeemUntil": "已有兌換碼的兌換截止"
     },
-    "preview": "本機預覽",
     "loading": "正在讀取…",
     "loadFailed": "讀取失敗，請重試",
-    "stale": "暫時無法取得最新清單，正在顯示上次儲存的內容。",
+    "stale": "重新整理失敗，顯示上次的內容。",
     "openFailed": "無法開啟連結"
   },
   "CopyOrMoveModal": {
@@ -520,7 +621,7 @@
       "ShaderPacks": "光影"
     },
     "error": {
-      "lackOfArguments": "缺少必要引數，請開發者檢查程式碼"
+      "lackOfArguments": "無法確認來源或目的地，請重新選擇實例與檔案。"
     }
   },
   "CowDropGame": {
@@ -529,7 +630,7 @@
     "full": "視窗已放滿（{{count}} / {{limit}}），按 Esc 清空",
     "grayCount": "你目前抽到過 {{count}} 隻灰色牛",
     "grayFound": "抽到了灰色川农牛！",
-    "launchBlocked": "牛超過 100 隻，暫時無法啟動遊戲。請按 Esc 清空後再啟動。",
+    "launchBlocked": "牛已超過 100 隻，按 Esc 清空後再啟動。",
     "launchBlockedShort": "牛超過 100 隻 · Esc 清空"
   },
   "CreateInstanceModal": {
@@ -548,7 +649,7 @@
     }
   },
   "CreateRenamedInstShortcutAlertDialog": {
-    "content": "您最近更改了此實例的名稱，請重新整理實例清單或重啟啟動器後，再次嘗試新增啟動捷徑。"
+    "content": "實例已重新命名，請更新清單或重新啟動啟動器後再建立捷徑。"
   },
   "DeleteAuthServerAlertDialog": {
     "dialog": {
@@ -564,28 +665,28 @@
   },
   "DeleteGameServerAlertDialog": {
     "title": "刪除遊戲伺服器",
-    "content": "確定要刪除遊戲伺服器「{{name}}」（{{addr}}）嗎？它將會永久消失！（真的很久！）"
+    "content": "從清單中刪除「{{name}}」（{{addr}}）？此操作無法復原。"
   },
   "DeleteInstanceAlertDialog": {
     "dialog": {
       "title": "刪除遊戲實例",
-      "content": "確定要刪除遊戲實例「{{instanceName}}」嗎？它將會永久消失！（真的很久！）",
+      "content": "刪除實例「{{instanceName}}」？此操作無法復原。",
       "warning": {
-        "withVerIso": "請注意，由於此實例已啟用實例隔離，刪除該實例將導致存檔等資料一同被刪除。如需保留相關資料，請先遷移。",
-        "woVerIso": "請注意，如果該實例此前啟用過實例隔離，未遷移的存檔等資料將一同被刪除。"
+        "withVerIso": "已啟用版本隔離，實例內的存檔等資料也會刪除。請先備份。",
+        "woVerIso": "若曾啟用版本隔離，未遷移的存檔等資料也會刪除。請先備份。"
       }
     }
   },
   "DeleteModAlertDialog": {
     "dialog": {
       "title": "刪除模組",
-      "content": "確定要刪除遊戲實例「{{instanceName}}」中的模組「{{modName}}」嗎？"
+      "content": "刪除「{{instanceName}}」中的模組「{{modName}}」？"
     }
   },
   "DeletePlayerAlertDialog": {
     "dialog": {
       "title": "刪除角色",
-      "content": "確定要刪除角色「{{name}}」嗎？這一操作不可逆！"
+      "content": "刪除角色「{{name}}」？此操作無法復原。"
     }
   },
   "DevToolbar": {
@@ -971,9 +1072,7 @@
   },
   "FriendsPage": {
     "title": "社群友鏈",
-    "description": "發現更多同好，一起探索方塊世界。",
-    "empty": "友鏈正在籌備中",
-    "emptyHint": "這裡將放置社群QQ群與推薦網站，具體內容稍後公布。",
+    "empty": "暫無友站連結",
     "kind": {
       "qq": "QQ群",
       "website": "網站"
@@ -990,12 +1089,11 @@
       "project": "SAUMCL 專案 GitHub、GitLab",
       "author": "Supaio 的 GitHub、GitLab"
     },
-    "visitRepository": "造訪 {{platform}}",
-    "maintainerDescription": "SAUMCL 維護者的個人主頁。"
+    "visitRepository": "造訪 {{platform}}"
   },
   "GameAdvancedSettingsPage": {
     "title": "高階遊戲設定",
-    "topWarning": "高階遊戲設定僅提供給專業玩家使用。修改以下選項可能導致遊戲無法啟動。除非您充分了解其中的意義，否則請不要修改這些選項！",
+    "topWarning": "變更進階設定可能導致遊戲無法啟動。不確定時請保留預設值。",
     "customCommands": {
       "title": "自訂指令",
       "settings": {
@@ -1158,30 +1256,30 @@
     "crashDetails": {
       "title": "崩潰資訊",
       "OPENJ9": "目前實例無法在 OpenJ9 JVM 上執行，請使用 HotSpot JVM。",
-      "NEED_JDK11": "目前實例使用了 JDK 11 特性，無法在目前虛擬機器平臺上執行，請選擇 JDK 11 啟動。",
+      "NEED_JDK11": "此實例需要 JDK 11，請切換 Java 版本。",
       "TOO_OLD_JAVA": "目前實例由於過舊的 Java 版本而無法執行，建議使用最新的 Java 版本。",
-      "JVM_32BIT": "遊戲記憶體分配過大，超過了 32 位 JVM 的限制。如果你的電腦是 64 位系統，請下載安裝並更換 64 位 Java。",
-      "GL_OPERATION_FAILURE": "目前實例由於你使用的某些模組/光影包/資源包/紋理包有問題，導致無法繼續執行。請先嘗試停用你所使用的模組/光影包/資源包/紋理包再試。",
-      "OPENGL_NOT_SUPPORTED": "目前實例由於你的顯示卡驅動不支援 OpenGL ，無法繼續執行。請檢查你的顯示卡驅動程式或嘗試使用其他繪製器。",
+      "JVM_32BIT": "分配的記憶體超過 32 位元 Java 的限制。請調低記憶體，或在 64 位元系統上改用 64 位元 Java。",
+      "GL_OPERATION_FAILURE": "模組、光影或資源包可能導致顯示異常。請逐一停用後重試。",
+      "OPENGL_NOT_SUPPORTED": "顯示卡驅動不支援所需的 OpenGL 版本。請更新驅動或更換算繪器。",
       "GRAPHICS_DRIVER": "目前實例由於顯示卡驅動問題而崩潰，請更新顯示卡驅動程式。",
       "MACOS_FAILED_TO_FIND_SERVICE_PORT_FOR_DISPLAY": "目前實例由於 Apple Silicon 平臺下初始化 OpenGL 視窗失敗，無法繼續執行。",
       "OUT_OF_MEMORY": "目前實例由於記憶體不足而崩潰，請嘗試降低遊戲記憶體分配或關閉其他程式。",
       "MEMORY_EXCEEDED": "目前實例由於記憶體分配超過限制而崩潰，請嘗試降低遊戲記憶體分配或關閉其他程式。",
       "RESOLUTION_TOO_HIGH": "目前實例由於解析度過高而無法執行，請解析度更低的資源包/紋理包再試。",
-      "JDK_9": "目前實例使用了 JDK 9 特性，無法在目前虛擬機器平臺上執行，請選擇 JDK 9 啟動。",
+      "JDK_9": "此實例需要 JDK 9，請切換 Java 版本。",
       "MAC_JDK_8U261": "目前實例由於你所使用的 Forge/OptiFine 與 Java 衝突而崩潰。請嘗試更新 Forge/OptiFine ，或使用 Java 8u251 及更早版本啟動。",
       "FILE_CHANGED": "目前實例由於檔案校驗失敗而無法執行，請檢查檔案完整性。",
-      "NO_SUCH_METHOD_ERROR": "目前實例由於程式碼不完整，無法繼續執行。你的遊戲可能缺失了某個模組，或者某些模組檔案不完整，或者模組與遊戲的版本不匹配。你可能需要重新安裝遊戲和模組，或尋求他人幫助。",
-      "NO_CLASS_DEF_FOUND_ERROR": "目前實例由於程式碼不完整，無法繼續執行。你的遊戲可能缺失了某個模組，或者某些模組檔案不完整，或者模組與遊戲的版本不匹配。你可能需要重新安裝遊戲和模組，或尋求他人幫助。",
-      "ILLEGAL_ACCESS_ERROR": "目前實例由於某些模組的問題，無法繼續執行，如果你認識 {{param1}}，你可以更新或刪除對應模組再試。",
-      "DUPLICATED_MOD": "目前實例由於模組 {{param1}} 重複安裝，無法繼續執行。請刪除多餘的模組再試。",
+      "NO_SUCH_METHOD_ERROR": "模組可能缺少、損壞或版本不符。請檢查相依項目和版本，必要時重新安裝。",
+      "NO_CLASS_DEF_FOUND_ERROR": "模組可能缺少、損壞或版本不符。請檢查相依項目和版本，必要時重新安裝。",
+      "ILLEGAL_ACCESS_ERROR": "模組 {{param1}} 可能不相容，請更新或暫時停用後重試。",
+      "DUPLICATED_MOD": "模組 {{param1}} 重複安裝，請刪除多餘的副本。",
       "MOD_RESOLUTION": "目前實例由於模組依賴問題，無法繼續執行。Fabric 提供瞭如下資訊：{{param1}}",
       "FORGEMOD_RESOLUTION": "目前實例由於模組依賴問題，無法繼續執行。Forge/NeoForge 提供瞭如下資訊：{{param1}}",
       "FORGE_FOUND_DUPLICATE_MODS": "目前實例由於模組重複安裝，無法繼續執行，Forge/NeoForge 提供瞭如下資訊：{{param1}}",
-      "MOD_RESOLUTION_CONFLICT": "目前實例由於模組 {{param1}} 與 {{param2}} 衝突，無法繼續執行。",
-      "MOD_RESOLUTION_MISSING": "目前實例由於模組 {{param1}} 缺少前置模組 {{param2}}，無法繼續執行。",
+      "MOD_RESOLUTION_CONFLICT": "模組 {{param1}} 與 {{param2}} 衝突，請更換相容版本。",
+      "MOD_RESOLUTION_MISSING": "模組 {{param1}} 缺少前置模組 {{param2}}，請安裝後重試。",
       "MOD_RESOLUTION_MISSING_MINECRAFT": "目前實例中模組 {{param1}} 需要 Minecraft {{param2}} 才能執行。",
-      "MOD_RESOLUTION_COLLECTION": "目前實例由於模組 {{param1}} 缺少前置模組 {{param2}}，無法繼續執行。",
+      "MOD_RESOLUTION_COLLECTION": "模組 {{param1}} 缺少前置模組 {{param2}}，請安裝後重試。",
       "FILE_ALREADY_EXISTS": "目前實例由於 {{param}} 已經存在，無法繼續執行。如果你認為這個檔案可以刪除，你可以在備份這個檔案後嘗試刪除它，並重新啟動遊戲。",
       "LOADING_CRASHED_FORGE": "目前實例由於模組 {{param1}} ({{param2}}) 錯誤，無法繼續執行。你可以嘗試刪除或更新該模組以解決問題。",
       "BOOTSTRAP_FAILED": "目前實例由於模組 {{param1}} 出現問題，無法繼續執行。你可以嘗試刪除或更新該模組以解決問題。",
@@ -1189,7 +1287,7 @@
       "FABRIC_VERSION_0_12": "Fabric Loader 0.12 及更高版本與目前已經安裝的模組可能不相容，你需要將 Fabric Loader 降級至 0.11.7。",
       "MODLAUNCHER_8": "目前實例由於你所使用的 Forge 版本與目前使用的 Java 衝突而崩潰，請嘗試更新 Forge 到 36.2.26 或更高版本或換用版本低於 1.8.0.320 的 Java。",
       "DEBUG_CRASH": "目前實例由於手動觸發崩潰，無法繼續執行。",
-      "CONFIG": "目前實例由於無法解析模組 {{param1}} 的配置檔案 {{param2}}，無法繼續執行。",
+      "CONFIG": "無法讀取模組 {{param1}} 的設定檔 {{param2}}。請檢查檔案內容。",
       "FABRIC_WARNINGS": "Fabric 提供了一些警告資訊：{{param1}}",
       "ENTITY": "目前實例由於某個實體（類型為 {{param1}}，位於 {{param2}}）不能正常工作，無法繼續執行。你可以嘗試透過 MCEdit 工具刪除該實體，或者直接刪除相應的模組。",
       "BLOCK": "目前實例由於某個方塊（類型為 {{param1}}，位於 {{param2}}）不能正常工作，無法繼續執行。你可以嘗試透過 MCEdit 工具刪除該方塊，或者直接刪除相應的模組。",
@@ -1302,7 +1400,8 @@
       "beta": "測試版本",
       "test-build": "測試構建版本"
     },
-    "viewOnWiki": "在 Minecraft Wiki 中檢視"
+    "viewOnWiki": "在 Minecraft Wiki 中檢視",
+    "operationFailed": "操作失敗，請重試。"
   },
   "GeneralSettingsPage": {
     "language": {
@@ -1400,7 +1499,7 @@
       },
       "deleteDialog": {
         "title": "刪除遊戲目錄",
-        "content": "確定要刪除遊戲目錄 {{dirName}} 嗎？（SAUMCL 將不會掃描此目錄，但不會刪除硬碟上的檔案）"
+        "content": "移除遊戲目錄「{{dirName}}」？磁碟上的檔案會保留。"
       },
       "directoryNotExist": "該目錄不存在，請刪除並重新新增"
     },
@@ -1467,7 +1566,7 @@
         "launcherVisibility": {
           "title": "啟動器可見性",
           "startHidden": "遊戲啟動後隱藏啟動器",
-          "runningHidden": "遊戲執行時隱藏啟動器",
+          "runningHidden": "遊戲執行時最小化，結束後恢復",
           "always": "啟動器始終可見"
         },
         "autoJoinGameServer": {
@@ -1486,26 +1585,26 @@
       }
     },
     "topWarning": {
-      "specGameConfigWarning": "目前實例「{{instance}}」已勾選「啟用特定遊戲設定」，因此本頁面選項不會套用至該實例。",
+      "specGameConfigWarning": "「{{instance}}」使用獨立設定，此頁變更對它無效。",
       "editInstanceSettings": "前往編輯該實例專屬遊戲設定"
     }
   },
   "GuidedTourProvider": {
     "step1": {
       "title": "實例頁",
-      "content": "在此處新增並選擇您的 Minecraft 遊戲實例，下載和管理各類遊戲資源"
+      "content": "新增遊戲實例，管理模組、整合包等資源。"
     },
     "step2": {
       "title": "帳戶頁",
-      "content": "在此處新增帳戶，選擇您想要遊玩的角色"
+      "content": "新增帳號並選擇角色。"
     },
     "step3": {
       "title": "發現頁",
-      "content": "在此處瀏覽 Minecraft 與社群新聞，發現並下載各類相關資源，如模組、地圖、模組包等。<br/>另外，您也可以透過鍵盤快捷鍵 <key>{{keyname}}</key> + <key>F</key> 快速開啟「聚合搜尋」。"
+      "content": "瀏覽新聞和遊戲資源。<br/>按 <key>{{keyname}}</key> + <key>F</key> 開啟整合搜尋。"
     },
     "step4": {
-      "title": "啟動 Minecraft！",
-      "content": "選擇好實例與角色，並調整好相關設定後，點擊啟動按鈕即可開始遊戲，祝你玩得開心！🥳"
+      "title": "啟動遊戲",
+      "content": "選好實例和角色後，點選「啟動遊戲」。"
     }
   },
   "HeadNavBar": {
@@ -1539,7 +1638,7 @@
       "settings": {
         "mcWiki": {
           "title": "中文 Minecraft Wiki",
-          "description": "最詳細的 Minecraft 百科全書",
+          "description": "遊戲機制與物品資料",
           "url": "https://zh.minecraft.wiki/?variant=zh-tw"
         },
         "mcMod": {
@@ -1548,7 +1647,7 @@
         },
         "modrinth": {
           "title": "Modrinth",
-          "description": "開源、現代的 Minecraft 資源平台"
+          "description": "模組、整合包與資源包"
         }
       }
     },
@@ -1560,7 +1659,7 @@
         },
         "UserGroup": {
           "title": "SAUMCL 支援",
-          "description": "透過本倉庫回報 SAUMCL 問題或提出功能建議。",
+          "description": "回報問題或提出建議",
           "url": "https://gitlab.com/Supaio/saumcl/-/issues"
         }
       }
@@ -1570,32 +1669,34 @@
     "date": "日期：{{date}}",
     "quote": "Minecraft 主題短句",
     "globe": "固定傾斜地軸的地球儀",
-    "globeHelp": "自動緩慢旋轉 · 拖曳時暫停 · 左右方向鍵旋轉 · Home 復位",
+    "globeHelp": "按 Home 鍵復位",
     "time": "{{time}} UTC+8"
   },
   "HomeRewardsCard": {
     "title": "福利速報",
-    "empty": "暫時沒有可領取的已審核活動，敬請期待。",
-    "officialNews": "查看官方動態",
+    "empty": "暫無活動",
+    "officialNews": "官方消息",
     "state": {
       "active": "可參與",
       "upcoming": "即將開始",
       "codeOnly": "僅限已有兌換碼"
     },
-    "codeOnlyHint": "取得資格的活動已結束；僅已有兌換碼的玩家仍可兌換。",
+    "codeOnlyHint": "僅限已有兌換碼的玩家兌換。",
     "noEndDate": "官方暫未公布截止時間",
     "claim": "前往領取",
     "redeem": "兌換已有代碼",
     "rules": "查看官方規則",
-    "rulesHint": "資格、地區、時區及實際發放情況以官方規則為準。僅公布日期的截止時間按本機日期顯示。"
+    "rulesHint": "領取條件以官方規則為準。未標明時間的日期以當地時間顯示。"
   },
   "HomeServersCard": {
+    "shortName": "川瀧 MC 服",
+    "quickJoin": "一鍵進服",
+    "unavailable": "讀取失敗",
     "title": "伺服器",
     "pinned": "校服",
-    "preview": "本機預覽",
     "copied": "伺服器位址已複製",
     "copyFailed": "無法複製伺服器位址",
-    "addressPending": "本周目位址待維護人員填寫",
+    "addressPending": "位址待定",
     "status": {
       "ended": "當前周目已結束",
       "pending": "待設定",
@@ -1605,28 +1706,36 @@
     },
     "players": "{{online}} / {{max}} 人線上",
     "maintenance": "維護中",
-    "currentRound": "當前周目：{{round}}周目",
-    "nextRound": "下一周目：{{round}}周目",
+    "currentRound": "目前周目 {{round}}",
+    "nextRound": "下一周目 {{round}}",
     "chooseInstance": "選擇用於連線的實例",
-    "chooseCampusInstance": "請選擇校服實例，之後將記住此選擇",
+    "chooseCampusInstance": "選擇校服實例",
     "campusInstance": "校服實例：{{name}} · {{version}}",
-    "noCampusInstance": "請先安裝或匯入與校服 Minecraft、載入器及整合包版本相符的實例。",
+    "noCampusInstance": "請安裝或匯入與校服版本相符的實例。",
     "instance": "所屬實例：{{name}} · {{version}}",
     "join": "使用此實例進入伺服器",
-    "loadFailed": "伺服器列表讀取失敗，請點選重新整理再試。",
+    "loadFailed": "無法讀取伺服器清單，請重新整理。",
     "loading": "正在讀取伺服器…",
-    "noLocalServers": "其他伺服器將從各實例的多人遊戲列表讀取。",
-    "incomplete": "部分實例讀取失敗，其餘伺服器仍可使用。",
-    "refreshFailed": "部分伺服器狀態或設定暫時無法重新整理，請稍後再試。",
+    "incomplete": "部分實例讀取失敗。",
+    "refreshFailed": "部分伺服器資訊未能更新。",
     "packVersionRequired": "請維護人員先填寫整合包版本。",
-    "autoPrepare": "首次點擊自動安裝，版本更新時建立新的校服實例。"
+    "autoPrepare": "首次進入時自動安裝，更新時建立新實例。",
+    "preload": "預下載整合包",
+    "preloaded": "整合包已就緒",
+    "syncFailed": "無法確認最新校服位址，請檢查網路後重試。",
+    "joinCached": "使用快取進服",
+    "cachedHint": "同步失敗時將使用上次的位址和已安裝的用戶端。",
+    "clientChanged": "校服已更新，請重新進入。"
   },
   "HomeTile": {
+    "overview": "首頁概覽",
     "board": "啟動頁磁貼",
     "move": "拖曳移動{{title}}磁貼，也可使用方向鍵",
     "width": "拖曳調整{{title}}磁貼寬度",
     "height": "拖曳調整{{title}}磁貼高度",
-    "both": "拖曳調整{{title}}磁貼大小"
+    "both": "拖曳調整{{title}}磁貼大小",
+    "column": "靠左單欄排列",
+    "custom": "還原自訂佈局"
   },
   "HomeWidget": {
     "extraOpMenu": {
@@ -1658,9 +1767,9 @@
       "parentDirHint": "將在已新增遊戲目錄的父目錄尋找帳戶資訊檔案。"
     },
     "tooltips": {
-      "existingServer": "已存在相同地址的認證伺服器，匯入將會覆寫資料",
-      "existingPlayer": "已存在相同 UUID 的角色，匯入將會覆寫資料",
-      "expired": "此角色 Token 已過期，無法匯入。"
+      "existingServer": "此驗證伺服器已存在，匯入將覆蓋原有設定。",
+      "existingPlayer": "此角色已存在，匯入將覆蓋原有資料。",
+      "expired": "登入已過期，請重新登入後再匯入。"
     }
   },
   "ImportModpackModal": {
@@ -1668,11 +1777,10 @@
       "scanning": "正在尋找本機的模組包檔案…",
       "progress": "已找到 {{found}} / {{total}} 個必要檔案",
       "checkFailed": "無法檢查模組包檔案",
-      "downloadHelp": "SAUMCL 會從 CurseForge 下載清單指定的缺少檔案。",
-      "downloadIncomplete": "仍有檔案缺少。可重試下載，或從已安裝的目錄匯入。",
+      "downloadIncomplete": "仍缺少檔案，請重試或選擇已安裝的目錄。",
       "downloadAndInstall": "下載並安裝",
       "otherOptions": "其他匯入方式",
-      "waiting": "請在下載工具中確認安裝。必要檔案齊全後，SAUMCL 會繼續安裝。",
+      "waiting": "請在下載工具中確認。檔案齊全後將自動安裝。",
       "openCurseForge": "開啟 CurseForge 網頁",
       "openPrism": "用 Prism 下載",
       "chooseSource": "選擇已安裝的目錄",
@@ -1681,9 +1789,16 @@
       "errors": {
         "CURSE_FORGE_FILES_MISSING": "還有必要檔案缺少，請下載後重試。",
         "CURSE_FORGE_FILE_MISMATCH": "有檔案未通過驗證，請重新下載對應檔案。",
-        "CURSE_FORGE_DOWNLOAD_UNAVAILABLE": "未能取得這個模組包版本的下載清單。可重試，或選擇已安裝的目錄。",
+        "CURSE_FORGE_DOWNLOAD_UNAVAILABLE": "找不到相符的下載清單，請確認整合包版本。",
+        "NETWORK_ERROR": "暫時無法取得下載清單，請檢查網路後重試。",
+        "PARSE_ERROR": "下載來源傳回的清單格式異常，請稍後重試。",
+        "NO_DOWNLOAD_API": "此版本的下載清單無法使用，請重新選擇版本。",
         "CURSE_FORGE_PRISM_UNAVAILABLE": "無法開啟 Prism Launcher。請檢查 Prism 是否已安裝。",
         "CONFLICT_NAME_ERROR": "已有同名實例。請修改新實例的名稱。",
+        "MODPACK_UPGRADE_SOURCE_BUSY": "請退出正在使用這些存檔的遊戲，然後重試。",
+        "INSTANCE_NOT_FOUND_BY_ID": "實例列表中找不到原實例。",
+        "FILE_COPY_FAILED": "無法複製模組包或存檔。請檢查檔案權限後重試。",
+        "INVALID_SOURCE_PATH": "模組包內有無效的檔案路徑。",
         "INVALID_NAME_ERROR": "實例名稱無效。請修改名稱後重試。",
         "MOD_LOADER_VERSION_PARSE_ERROR": "無法取得清單指定的載入器版本，請檢查下載來源。",
         "INSTALLATION_DUPLICATED": "另一個 CurseForge 模組包正在準備安裝。",
@@ -1918,7 +2033,7 @@
     },
     "confirmDelete": {
       "title": "移除 Java",
-      "description": "確認要移除此版本 Java 嗎？（SAUMCL 將無法使用此 Java 啟動遊戲，但不會刪除硬碟上的檔案）"
+      "description": "移除此 Java 後將無法在啟動器中使用它。磁碟上的檔案會保留。"
     }
   },
   "LanguageMenu": {
@@ -1941,6 +2056,28 @@
     "b": "B · 全新介面"
   },
   "LaunchPage": {
+    "games": {
+      "more": "更多遊戲",
+      "dungeons": "地下城",
+      "dungeons2": "地下城 II",
+      "legends": "傳奇",
+      "storyMode": "故事模式 · 第一季",
+      "storyMode2": "故事模式 · 第二季",
+      "checking": "正在檢查安裝狀態…",
+      "missing": "尚未安裝",
+      "incomplete": "尚未安裝完成",
+      "error": "偵測失敗",
+      "failed": "無法啟動《{{game}}》",
+      "changed": "遊戲安裝狀態已變更，請重新開啟「更多遊戲」查看。",
+      "retry": "請檢查遊戲是否已完整安裝，並確認已登入對應平台。"
+    },
+    "bedrock": {
+      "launch": "啟動基岩版",
+      "missing": "暫未安裝基岩版",
+      "detectionFailed": "基岩版偵測失敗",
+      "failed": "基岩版啟動失敗",
+      "retry": "請從開始功能表開啟 Minecraft for Windows，檢查安裝和登入狀態。"
+    },
     "button": {
       "joinCampusServer": "一鍵進入校服",
       "launch": "啟動遊戲",
@@ -1992,22 +2129,21 @@
   },
   "MaintenanceCommunity": {
     "title": "福利審核與社群友鏈",
-    "localNotice": "採集結果僅進入待審核列表。通過審核後可在本機預覽、匯出公開清單；目前尚未接通向其他玩家發布的網址。",
     "rewardsTab": "福利候選",
-    "collectHint": "此頁面開啟時自動檢查，每6小時掃描最近60篇 Minecraft 官方新聞。關鍵字篩選可能遺漏活動，可以手動補充官方文章；不自動判斷領取資格和截止時間。",
+    "collectHint": "本頁開啟時，每 6 小時檢查一次官方新聞。新活動需手動審核。",
     "collect": "採集官方消息",
     "saveBeforeCollect": "請先儲存變更，再重新採集",
     "addReward": "手動新增",
     "lastCollected": "上次採集：{{date}}",
     "never": "尚未採集",
-    "inboxEmpty": "尚無候選活動。可重新採集，或補充官方文章。",
+    "inboxEmpty": "暫無待審核活動",
     "chooseReward": "選擇候選活動",
     "untitled": "未命名",
-    "reviewHint": "請開啟官方規則，核對適用版本、領取步驟、購買 / 地區限制及兩個截止時間。編輯已審核內容後需要重新審核。",
+    "reviewHint": "請核對領取條件、步驟和截止時間。修改後需重新審核。",
     "incomplete": "尚不符合審核條件",
     "requiresCode": "需要先取得兌換碼",
     "noEndDate": "已核對：官方暫未公布截止時間",
-    "dateHint": "可填 YYYY-MM-DD，或帶時區的 ISO 時間。官方只提供日期時保留日期；精確截止時刻應填寫官方時區，不猜測。兌換截止僅用於已有代碼。",
+    "dateHint": "填寫日期（YYYY-MM-DD）或附時區的時間。領取與兌換的截止時間分開填寫。",
     "status": {
       "pending": "待審核",
       "approved": "已審核 · 待發布",
@@ -2018,13 +2154,13 @@
     "saved": "草稿已儲存",
     "approvedSaved": "已通過審核，尚未對外發布",
     "rejectedSaved": "已忽略此消息",
-    "previewApplied": "本機預覽已生效",
+    "previewApplied": "已開啟社群預覽",
     "previewCleared": "已恢復公開清單",
     "exported": "已匯出公開清單",
-    "clearPreview": "退出本機預覽",
+    "clearPreview": "退出社群預覽",
     "export": "匯出公開清單",
-    "exportHint": "匯出僅包含已審核活動與已啟用友鏈，不包含待審核消息或維護Key。匯出不等於發布；以後將清單發布到統一網址，玩家用戶端每15分鐘檢查一次。",
-    "linksHint": "第一欄放 SAUMCL 與川農社群入口，第二欄放各大學。大學卡片名稱以英文縮寫開頭，頁面自動按縮寫排序。QQ群可只填寫群號，入群連結選填。",
+    "exportHint": "僅匯出已審核活動和已啟用的友站連結。匯出後不會自動發布。",
+    "linksHint": "大學名稱以英文縮寫開頭，依縮寫排序。QQ群可只填群號。",
     "addLink": "新增友鏈",
     "linkKind": "卡片類型",
     "linkFields": {
@@ -2041,7 +2177,7 @@
     "title": "校服維護",
     "locked": "遊玩人員模式",
     "unlocked": "維護模式已開啟",
-    "introduction": "用 Microsoft 正版帳號登入後，綁定專案擁有者為該帳號簽發的 Key。此後在本機切回該帳號，維護權限會自動恢復。",
+    "introduction": "請登入 Microsoft 帳號，綁定 Supaio 簽發的個人維護 Key。",
     "openAccounts": "前往帳戶",
     "keyLabel": "維護 Key",
     "keyPlaceholder": "貼上你的維護 Key",
@@ -2050,26 +2186,73 @@
     "exit": "解除本機 Key 綁定",
     "identity": "維護人員：{{name}}",
     "permanent": "長期有效",
-    "permanentDescription": "校服換版、整合包更新或維護人員交接，原 Key 繼續有效。",
-    "notConfigured": "此建置尚未設定維護授權，需由專案擁有者完成初始化後簽發 Key。",
-    "invalidSavedKey": "本機儲存的授權無法通過驗證，請重新輸入或匯入 Key。",
-    "localDraftNotice": "修改先儲存在本機。可套用到啟動頁預覽，向其他玩家發佈是單獨的操作。",
-    "saved": "草稿已儲存到本機",
-    "exported": "玩家設定已匯出，尚未發佈",
+    "notConfigured": "維護授權尚未啟用，請聯絡 Supaio。",
+    "invalidSavedKey": "授權已失效，請重新綁定維護 Key。",
     "retry": "重試",
     "save": "儲存草稿",
-    "export": "匯出玩家設定",
-    "unsaved": "有尚未儲存的修改",
-    "localOnly": "僅儲存在本機的草稿",
+    "saveAndPreview": "儲存並預覽",
+    "publishing": {
+      "title": "發佈給玩家",
+      "channel": "校服發佈",
+      "project": "川瀧 MC 服 · 公開設定",
+      "pending": "暫時無法使用",
+      "copyId": "複製發佈編號",
+      "idCopied": "發布編號已複製",
+      "unconfigured": "目前只能儲存和預覽。",
+      "details": "發布權限與位址",
+      "idHint": "申請發布權限時，只將發布編號傳給 Supaio。切勿轉傳維護 Key。",
+      "legacy": "目前設定網址（唯讀）",
+      "load": "讀取線上設定",
+      "exitPreview": "退出校服預覽",
+      "previewCleared": "已退出校服預覽",
+      "previewClearFailed": "退出預覽失敗，請重試。",
+      "draftSaveFailed": "草稿儲存失敗，請檢查磁碟空間。無需重複發布。",
+      "local": "本機草稿",
+      "online": "玩家目前設定",
+      "review": "確認發佈校服設定",
+      "sections": {
+        "announcement": "公告",
+        "server": "伺服器狀態",
+        "pack": "整合包更新"
+      },
+      "selection": "勾選要發佈的內容。其餘部分保留線上設定。",
+      "checkPack": "檢查整合包",
+      "removePack": "發佈後，玩家將無法再從校服入口下載目前的整合包。",
+      "description": "以下內容將公開。請確認位址、連結和公告中不含私人資訊。",
+      "loadDescription": "將覆蓋未儲存的變更，已儲存的草稿和預覽不變。",
+      "forgeCompatibility": "含 CurseForge 追加模組。請先更新發佈服務和玩家啟動器，否則舊版可能無法讀取這份清單。",
+      "confirm": "確認發佈",
+      "useOnline": "填入編輯區",
+      "maintenance": "維護中",
+      "normal": "未開啟維護",
+      "empty": "（空白）",
+      "failed": "發佈失敗",
+      "contact": "請聯絡 Supaio。",
+      "status": {
+        "updated": "已發布，玩家重新整理後可見",
+        "unchanged": "與線上設定相同",
+        "unauthorized": "請檢查登入帳號和維護 Key。",
+        "notConfigured": "暫時無法發布。",
+        "checkRequired": "整合包已變更或檢查已過期，請重新檢查。",
+        "clockSkew": "請校準電腦時間後重試。",
+        "invalidDraft": "校服設定無效，請檢查位址、版本和公告。",
+        "forgeRejected": "設定未發佈。請核對模組清單，並確認發佈服務已支援 CurseForge 追加模組。",
+        "unavailable": "暫時無法讀取玩家設定，請稍後重試。",
+        "permissionDenied": "目前的帳號沒有發布權限。",
+        "rejected": "發布未生效，請重新讀取線上設定並核對變更。",
+        "rateLimited": "請求過於頻繁，請稍後重試。",
+        "requestFailed": "結果未確認，請檢查網路後讀取線上設定。"
+      }
+    },
+    "unsaved": "有未儲存的變更",
     "addressPlaceholder": "伺服器位址，可附加 :連接埠",
     "noLoader": "原版 / 無模組載入器",
-    "modpackDescription": "填寫可直接下載的 Modrinth（.mrpack）或 MultiMC 用戶端 ZIP 位址，每次發佈用戶端更新時更改整合包版本。可選擇本地整合包讀取版本並計算 SHA-256；玩家首次進入時自動安裝，更新建立新實例，保留舊實例。",
-    "previewDescription": "核對即將匯出的設定，尚未填完也可儲存為草稿。上傳 GitLab 仍需單獨的儲存庫授權。",
+    "modpackDescription": "填入 Modrinth（.mrpack）或 MultiMC ZIP 直連。更換整合包時請更新版本號。",
     "tabs": {
       "server": "校服設定",
       "modpack": "整合包",
       "announcement": "公告與狀態",
-      "preview": "匯出預覽"
+      "preview": "預覽與發佈"
     },
     "fields": {
       "serverName": "校服名稱",
@@ -2084,19 +2267,20 @@
       "currentRound": "當前周目（可留空）",
       "nextRound": "下一周目",
       "roundState": "周目狀態",
-      "offlineSince": "統一離線起始時間（可留空）",
-      "modpackSha256": "SHA-256（選填）"
+      "offlineSince": "離線開始時間（可留空）",
+      "modpackSha256": "SHA-256（選填）",
+      "client": "模組清單"
     },
     "errorTitle": "維護操作未完成",
     "errors": {
-      "NOT_CONFIGURED": "此建置尚未設定有效的維護驗證公鑰。",
-      "INVALID_KEY": "維護 Key 無效、不完整，或並非為本啟動器簽發。",
-      "ACCOUNT_BINDING_REQUIRED": "這個舊版 Key 尚未綁定帳號，請將 Minecraft UUID 提供給專案擁有者重新簽發。",
-      "KEY_ACCOUNT_MISMATCH": "這個 Key 簽發給了另一個 Minecraft 正版帳號，請切換至對應的 Microsoft 帳號。",
+      "NOT_CONFIGURED": "維護權限尚未啟用，請聯絡 Supaio。",
+      "INVALID_KEY": "維護 Key 無效，請檢查是否完整。",
+      "ACCOUNT_BINDING_REQUIRED": "請聯絡 Supaio 重新簽發綁定目前帳號的維護 Key。",
+      "KEY_ACCOUNT_MISMATCH": "請切換到與維護 Key 綁定的 Microsoft 帳號。",
       "MICROSOFT_ACCOUNT_REQUIRED": "請先登入並選取 Microsoft 正版帳號。",
       "MICROSOFT_VERIFICATION_FAILED": "暫時無法驗證目前的 Microsoft 帳號，請檢查網路或在帳戶頁重新登入。",
       "UNAUTHORIZED": "目前帳號的維護授權無法使用，請確認帳號後重試。",
-      "INVALID_DRAFT": "請檢查文字長度和下載位址。伺服器位址不能含空格；下載位址須使用 HTTP(S)，且不能包含登入憑證。",
+      "INVALID_DRAFT": "請檢查文字長度和位址。伺服器位址不可有空格，下載連結須以 http:// 或 https:// 開頭且不含帳號密碼。",
       "STORAGE_FAILED": "無法讀取或寫入檔案，請檢查所選路徑和存取權限。",
       "unknown": "操作暫時無法完成，請重試。",
       "COLLECTION_FAILED": "無法採集官方消息，已保留原有審核列表，請稍後重試。",
@@ -2105,26 +2289,36 @@
       "PACK_WRITE_FAILED": "無法儲存整合包，請檢查磁碟空間和寫入權限。",
       "PACK_READ_FAILED": "無法讀取整合包，請重試或聯絡維護人員。",
       "PACK_TOO_LARGE": "整合包超出安裝大小限制，請聯絡維護人員。",
-      "PACK_FORMAT_UNSUPPORTED": "整合包格式無效或不受支援。請提供 Modrinth（.mrpack）或 MultiMC 用戶端 ZIP 直連。",
+      "PACK_FORMAT_UNSUPPORTED": "請選擇 CurseForge、Modrinth 或 MultiMC 用戶端整合包。",
       "PACK_HASH_MISMATCH": "整合包驗證值與維護設定不一致，已停止安裝，請聯絡維護人員。",
       "PACK_UNSAFE_PATH": "整合包包含不安全的檔案路徑，已停止安裝。",
-      "PACK_VERSION_MISMATCH": "整合包中的 Minecraft 或載入器版本與校服設定不一致。"
+      "PACK_VERSION_MISMATCH": "整合包中的 Minecraft 或載入器版本與校服設定不一致。",
+      "LOCAL_FILE_MISSING": "找不到本機檔案或檔案已損毀，請重新選擇。",
+      "CURSEFORGE_FILES_MISSING": "未能取得所有 CurseForge 必要檔案，請重試或聯絡維護人員。",
+      "EXTRA_MOD_FAILED": "追加模組下載或驗證失敗，請重試。",
+      "EXTRA_MOD_CONFLICT": "追加模組與現有檔案同名，已停止安裝。",
+      "INVALID_MOD": "無法辨識模組，請選擇有效的模組 JAR 檔案。",
+      "INVALID_CAMPUS_CONFIG": "校服設定無效，請聯絡維護人員檢查。",
+      "HOST_NOT_STAGED": "模擬設定缺失或已變更，請重新模擬託管。",
+      "HOST_SPACE_UNKNOWN": "無法確認快取磁碟的可用空間，請檢查快取目錄。",
+      "HOST_DISK_FULL": "快取磁碟空間不足，無法儲存託管檔案和預先下載副本。",
+      "HOST_CAPACITY": "本次模擬託管的檔案總量超過 8 GiB。",
+      "HOST_CLEANUP_FAILED": "無法清理暫存驗證目錄，請檢查檔案佔用後重試。",
+      "HOST_HASH_MISMATCH": "檔案驗證失敗，請重新選擇檔案或重新模擬託管。"
     },
-    "applyPreview": "套用到本機預覽",
-    "previewApplied": "本機預覽已更新，可返回啟動頁查看；未向其他玩家發佈。",
-    "offlineSinceDescription": "可留空，按本地時間填寫。發佈後大家使用同一離線起始時間判斷 48 小時；未填寫時，各電腦按自己的偵測記錄計時。",
+    "applyPreview": "預覽草稿",
+    "previewApplied": "草稿已儲存，預覽已更新",
+    "offlineSinceDescription": "依當地時間填寫，所有玩家從此時計算離線時長。留空則各自計時。",
     "roundStates": {
       "auto": "自動判斷：離線超過 48 小時結束",
-      "active": "進行中（維護人員手動確認）",
-      "ended": "已結束（維護人員手動確認）"
+      "active": "進行中",
+      "ended": "已結束"
     },
-    "inspectPack": "讀取本地整合包並計算驗證值",
-    "packInspected": "已讀取整合包版本與 SHA-256，請核對下載位址和發佈版本",
+    "inspectPack": "讀取版本和校驗值",
+    "packInspected": "已讀取版本和校驗值，請核對下載位址與版本。",
     "playerConfigUrl": "玩家統一設定位址",
     "copyConfigUrl": "複製設定位址",
-    "configUrlCopied": "設定位址已複製",
-    "openConfigPage": "開啟 GitLab 設定編輯頁",
-    "publishInstructions": "先儲存並匯出 campus-server.json，再由有儲存庫權限的維護人員同步更新 GitHub Supaio/SAUMCL 與 GitLab Supaio/saumcl 的 main 分支 public/campus-server.json。玩家每分鐘及手動重新整理時讀取；主要來源無法使用時嘗試備用來源，再回退至快取。本機預覽與匯出不會自動發佈。"
+    "configUrlCopied": "設定位址已複製"
   },
   "ManageSkinModal": {
     "skinManage": "管理外觀",
@@ -2202,9 +2396,23 @@
       "OFFLINE": "離線"
     }
   },
+  "ModpackUpgrade": {
+    "archiveType": "模組包壓縮檔",
+    "chooseArchive": "選擇本機模組包",
+    "chooseVersion": "使用此版本",
+    "closeGame": "複製存檔前請先退出 Minecraft。",
+    "confirm": "安裝新版",
+    "copySaves": "複製目前實例的單人存檔",
+    "currentInstance": "目前實例 · {{name}}",
+    "downloadAndUpgrade": "下載並更新",
+    "installDetails": "新版將安裝為獨立實例，可隨時切回舊實例。",
+    "newSuffix": "新版",
+    "openFailed": "無法開啟模組包選擇視窗",
+    "title": "更新模組包"
+  },
   "NoSuitableJavaDialog": {
     "title": "未找到合適的 Java 執行時",
-    "body": "對於目前實例，沒有合適的 Java 執行時可供選擇。點擊「確定」以前往 Java 管理頁面手動新增或下載 Java。"
+    "body": "找不到相容的 Java。點選「確定」前往 Java 管理，新增或下載合適的版本。"
   },
   "NotFoundPage": {
     "text": "頁面不存在，即將在 {{seconds}} 秒後跳轉"
@@ -2247,21 +2455,24 @@
     }
   },
   "PlaytimeCalendarCard": {
+    "minutes": "{{minutes}} 分鐘",
+    "shortDuration": "{{hours}}h {{minutes}}m",
+    "summaryDuration": "{{hours}} 小時 {{minutes}} 分",
     "title": "遊玩日曆",
     "monthLabel": "當月遊玩日曆，週一為每週首日",
     "today": "今天",
     "week": "本週",
     "total": "累計",
     "duration": "{{hours}}小時{{minutes}}分",
-    "weekDays": "玩了 {{count}} 天",
-    "totalDays": "累計玩了 {{count}} 天",
+    "weekDays": "{{count}} 天",
+    "totalDays": "{{count}} 天",
     "playing": "遊戲進行中",
-    "includesHistory": "含舊版累計",
-    "localTime": "本機時間 · 週一至週日",
-    "trackingNote": "每日記錄從 {{date}} 開始，舊記錄僅計入累計時長。統計本機透過 SAUMCL 啟動並監測到的遊戲，多開實例分別累計；退出啟動器後停止記錄。",
+    "includesHistory": "早期記錄僅計入累計時數",
+    "localTime": "當地時間，週一至週日",
+    "trackingNote": "自 {{date}} 起按日記錄。僅統計用 SAUMCL 啟動的遊戲，多開分別計時。結束啟動器後停止計時。",
     "loading": "正在讀取遊玩時長…",
-    "loadFailed": "無法讀取遊玩統計，請點選重新整理再試。",
-    "refreshFailed": "暫時無法重新整理，正在顯示上次讀取的記錄。",
+    "loadFailed": "無法讀取遊玩記錄，請重新整理。",
+    "refreshFailed": "重新整理失敗，顯示上次的記錄。",
     "saveFailed": "遊玩記錄暫時無法儲存，請檢查磁碟空間和寫入權限。"
   },
   "ProxySettingsGroup": {
@@ -2475,7 +2686,7 @@
     }
   },
   "RevealConfigJsonConfirmDialog": {
-    "body": "請謹慎編輯啟動器原始設定檔案，錯誤的格式可能導致原有設定遺失或啟動器無法正常工作"
+    "body": "設定檔格式錯誤可能導致設定遺失或啟動器無法執行。請先備份。"
   },
   "ScreenshotPreviewModal": {
     "menu": {
@@ -2530,8 +2741,8 @@
           "title": "啟動器設定匯入失敗",
           "description": {
             "FETCH_ERROR": "與伺服器通訊失敗",
-            "INVALID_CODE": "無效的程式碼",
-            "CODE_EXPIRED": "程式碼已過期",
+            "INVALID_CODE": "同步碼無效，請檢查後重試。",
+            "CODE_EXPIRED": "同步碼已過期，請取得新碼。",
             "VERSION_MISMATCH": "啟動器版本不匹配"
           }
         }
@@ -2640,7 +2851,7 @@
             "XSTS_TERMS_NOT_ACCEPTED": "您需要接受 XBOX 服務條款才能繼續",
             "XSTS_REGION_BANNED": "您所在的國家或地區不受 XBOX Live 支援",
             "XSTS_CHILD_ACCOUNT": "您的帳號為未成年帳號，請前往 family.microsoft.com 進行家長授權",
-            "XSTS_UNKNOWN_ERROR": "XSTS 驗證時發生未知錯誤"
+            "XSTS_UNKNOWN_ERROR": "Xbox 登入失敗，請稍後重試。"
           }
         }
       },
@@ -2650,7 +2861,7 @@
           "title": "角色重新登入失敗",
           "description": {
             "NOT_FOUND": "角色不存在",
-            "EXPIRED": "令牌已過期，請重新登入",
+            "EXPIRED": "登入已過期，請重新登入。",
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
             "NETWORK_ERROR": "無法連線至認證伺服器",
             "INVALID": "離線角色不支援重新整理",
@@ -2662,7 +2873,7 @@
             "XSTS_TERMS_NOT_ACCEPTED": "您需要接受 XBOX 服務條款才能繼續",
             "XSTS_REGION_BANNED": "您所在的國家或地區不受 XBOX Live 支援",
             "XSTS_CHILD_ACCOUNT": "您的帳號為未成年帳號，請前往 family.microsoft.com 進行家長授權",
-            "XSTS_UNKNOWN_ERROR": "XSTS 驗證時發生未知錯誤"
+            "XSTS_UNKNOWN_ERROR": "Xbox 登入失敗，請稍後重試。"
           }
         }
       },
@@ -2677,7 +2888,7 @@
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
             "INVALID": "帳號或密碼錯誤",
             "NOT_FOUND": "認證伺服器不存在",
-            "EXPIRED": "令牌已過期，請重新登入"
+            "EXPIRED": "登入已過期，請重新登入。"
           }
         }
       },
@@ -2687,7 +2898,7 @@
           "title": "角色重新登入失敗",
           "description": {
             "NOT_FOUND": "角色不存在",
-            "EXPIRED": "令牌已過期，請重新登入",
+            "EXPIRED": "登入已過期，請重新登入。",
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
             "NETWORK_ERROR": "連線認證伺服器失敗",
             "INVALID": "帳號或密碼錯誤"
@@ -2703,7 +2914,7 @@
             "FULL_LOGIN_UNAVAILABLE": "請先登入微軟帳戶後使用此功能。",
             "NETWORK_ERROR": "無法連線至認證伺服器",
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
-            "EXPIRED": "令牌已過期，請重新登入"
+            "EXPIRED": "登入已過期，請重新登入。"
           }
         }
       },
@@ -2744,7 +2955,7 @@
           "title": "角色資訊更新失敗",
           "description": {
             "NOT_FOUND": "角色不存在",
-            "EXPIRED": "令牌已過期，請重新登入",
+            "EXPIRED": "登入已過期，請重新登入。",
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
             "NETWORK_ERROR": "無法連線至認證伺服器",
             "INVALID": "離線角色不支援重新整理"
@@ -2758,7 +2969,7 @@
           "description": {
             "NOT_FOUND": "角色不存在",
             "INVALID": "目前角色不是微軟帳戶",
-            "EXPIRED": "令牌已過期，請重新登入",
+            "EXPIRED": "登入已過期，請重新登入。",
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
             "NETWORK_ERROR": "無法連線至 Minecraft 服務",
             "FORBIDDEN": "無權限，請檢查您的帳戶設定",
@@ -2773,8 +2984,8 @@
           "title": "微軟好友操作失敗",
           "description": {
             "NOT_FOUND": "角色不存在",
-            "INVALID": "好友參數無效",
-            "EXPIRED": "令牌已過期，請重新登入",
+            "INVALID": "好友資訊無效，請重新整理後重試。",
+            "EXPIRED": "登入已過期，請重新登入。",
             "PARSE_ERROR": "伺服器返回資料格式錯誤",
             "NETWORK_ERROR": "無法連線至 Minecraft 服務",
             "FORBIDDEN": "目前無法新增好友，請檢查您與對方帳戶的相關設定",
@@ -2841,7 +3052,7 @@
         "error": {
           "title": "選擇合適的 Java 執行時失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "NO_SUITABLE_JAVA": "沒有合適的 Java 執行時可供選擇",
             "SELECTED_JAVA_UNAVAILABLE": "手動選擇的 Java 執行時已移除或不可用"
           }
@@ -2852,9 +3063,9 @@
           "title": "驗證遊戲檔案失敗",
           "description": {
             "MOD_LOADER_NOT_INSTALLED": "模組載入器未完成安裝",
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "GAME_FILES_INCOMPLETE": "遊戲檔案不完整或缺失",
-            "LAUNCHING_STATE_NOT_FOUND": "啟動狀態遺失"
+            "LAUNCHING_STATE_NOT_FOUND": "啟動已中斷，請重新啟動遊戲。"
           }
         }
       },
@@ -2863,12 +3074,12 @@
           "title": "驗證角色失敗",
           "description": {
             "NOT_FOUND": "角色不存在",
-            "EXPIRED": "訪問令牌已過期，請重新登入",
+            "EXPIRED": "登入已過期，請重新登入。",
             "NETWORK_ERROR": "無法連線到伺服器",
-            "PARSE_ERROR": "伺服器返回的資料格式錯誤",
+            "PARSE_ERROR": "暫時無法驗證角色，請稍後重試。",
             "AUTHLIB_INJECTOR_NOT_READY": "下載 Authlib-Injector 失敗，請檢查網路連線",
             "SAVE_ERROR": "儲存 Authlib-Injector 失敗",
-            "LAUNCHING_STATE_NOT_FOUND": "啟動狀態遺失"
+            "LAUNCHING_STATE_NOT_FOUND": "啟動已中斷，請重新啟動遊戲。"
           }
         }
       },
@@ -2876,7 +3087,7 @@
         "error": {
           "title": "啟動遊戲失敗",
           "description": {
-            "LAUNCHING_STATE_NOT_FOUND": "啟動狀態遺失",
+            "LAUNCHING_STATE_NOT_FOUND": "啟動已中斷，請重新啟動遊戲。",
             "AUTH_SERVER_NOT_FOUND": "認證伺服器不存在"
           }
         }
@@ -2986,12 +3197,16 @@
         "error": {
           "title": "實例下載任務建立失敗",
           "description": {
+            "MODPACK_UPGRADE_SOURCE_BUSY": "請退出正在使用這些存檔的遊戲，然後重試。",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
+            "FILE_COPY_FAILED": "無法複製模組包或存檔。請檢查檔案權限後重試。",
+            "INVALID_SOURCE_PATH": "模組包內有無效的檔案路徑。",
             "CONFLICT_NAME_ERROR": "目前實例目錄存在重名實例",
             "FOLDER_CREATION_FAILED": "目標目錄建立失敗",
             "FILE_CREATION_FAILED": "目標檔案建立失敗",
             "NETWORK_ERROR": "網路錯誤",
-            "CLIENT_JSON_PARSE_ERROR": "實例版本資訊解析錯誤",
-            "ASSET_INDEX_PARSE_ERROR": "資源索引檔案解析錯誤"
+            "CLIENT_JSON_PARSE_ERROR": "無法讀取版本資訊，請重新下載。",
+            "ASSET_INDEX_PARSE_ERROR": "無法讀取資源清單，請重新下載。"
           }
         }
       },
@@ -2999,7 +3214,7 @@
         "error": {
           "title": "實例設定更新失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "NOT_FOUND": "實例不存在"
           }
         }
@@ -3008,7 +3223,7 @@
         "error": {
           "title": "實例遊戲設定獲取失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在"
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。"
           }
         }
       },
@@ -3017,7 +3232,7 @@
         "error": {
           "title": "實例遊戲設定重設失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "未找到指定 ID 的實例",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "SAVE_ERROR": "儲存實例設定檔案失敗"
           }
         }
@@ -3026,7 +3241,7 @@
         "error": {
           "title": "獲取實例子目錄失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在或類型錯誤"
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。"
           }
         }
       },
@@ -3035,7 +3250,7 @@
         "error": {
           "title": "實例刪除失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在"
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。"
           }
         }
       },
@@ -3043,7 +3258,7 @@
         "error": {
           "title": "實例重新命名失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "CONFLICT_NAME_ERROR": "目前實例目錄存在重名實例",
             "INVALID_NAME_ERROR": "實例名稱無效",
             "INVALID_SOURCE_PATH": "實例目錄無效",
@@ -3056,10 +3271,10 @@
         "error": {
           "title": "複製資源失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在或類型錯誤",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "INVALID_SOURCE_PATH": "無效的源路徑",
             "ZIP_FILE_PROCESS_FAILED": "壓縮檔案讀取或解壓失敗",
-            "FILE_COPY_FAILED": "複製檔案指令執行失敗",
+            "FILE_COPY_FAILED": "無法複製檔案，請檢查磁碟空間和權限。",
             "FOLDER_CREATION_FAILED": "目標目錄建立失敗"
           }
         }
@@ -3069,9 +3284,9 @@
         "error": {
           "title": "移動資源失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在或類型錯誤",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "INVALID_SOURCE_PATH": "無效的源路徑",
-            "FILE_MOVE_FAILED": "移動檔案指令執行失敗",
+            "FILE_MOVE_FAILED": "無法移動檔案，請檢查檔案是否正在使用。",
             "FOLDER_CREATION_FAILED": "目標目錄建立失敗"
           }
         }
@@ -3094,7 +3309,7 @@
         "error": {
           "title": "新增遊戲伺服器失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "FILE_OPERATION_ERROR": "寫入伺服器資訊失敗",
             "DUPLICATE_SERVER": "伺服器已存在"
           }
@@ -3105,7 +3320,7 @@
         "error": {
           "title": "刪除遊戲伺服器失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "FILE_OPERATION_ERROR": "寫入伺服器資訊失敗",
             "SERVER_NOT_FOUND": "伺服器不存在"
           }
@@ -3115,7 +3330,7 @@
         "error": {
           "title": "獲取模組清單失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在"
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。"
           }
         }
       },
@@ -3158,7 +3373,7 @@
           "description": {
             "WORLD_NOT_EXIST_ERROR": "世界不存在",
             "LEVEL_NOT_EXIST_ERROR": "存檔資料檔案不存在",
-            "LEVEL_PARSE_ERROR": "存檔資料檔案解析錯誤"
+            "LEVEL_PARSE_ERROR": "無法讀取存檔，請檢查檔案是否完整。"
           }
         }
       },
@@ -3167,8 +3382,8 @@
         "error": {
           "title": "啟動捷徑建立失敗",
           "description": {
-            "SHORTCUT_CREATION_FAILED": "指令執行失敗",
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在"
+            "SHORTCUT_CREATION_FAILED": "無法建立捷徑，請檢查桌面寫入權限。",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。"
           }
         }
       },
@@ -3178,7 +3393,7 @@
         "error": {
           "title": "模組載入器安裝失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "INSTALLATION_DUPLICATED": "偵測到另一個程式已在安裝中",
             "MAIN_CLASS_NOT_FOUND": "主類未找到",
             "PROCESSOR_EXECUTION_FAILED": "安裝任務執行失敗",
@@ -3192,7 +3407,7 @@
         "error": {
           "title": "OptiFine 安裝失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "INSTALLATION_DUPLICATED": "偵測到另一個程式已在安裝中",
             "PROCESSOR_EXECUTION_FAILED": "安裝工作執行失敗",
             "LOADER_INSTALLER_NOT_FOUND": "找不到 OptiFine 安裝程式",
@@ -3229,7 +3444,7 @@
         "error": {
           "title": "模組載入器移除失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "FILE_CREATION_FAILED": "實例配置檔案儲存失敗"
           }
         }
@@ -3239,7 +3454,7 @@
         "error": {
           "title": "OptiFine 移除失敗",
           "description": {
-            "INSTANCE_NOT_FOUND_BY_ID": "實例 ID 不存在",
+            "INSTANCE_NOT_FOUND_BY_ID": "找不到實例，請重新整理實例清單。",
             "FILE_CREATION_FAILED": "實例配置檔案儲存失敗"
           }
         }
@@ -3249,7 +3464,7 @@
           "title": "獲取模組包資源資訊失敗",
           "description": {
             "FILE_NOT_FOUND_ERROR": "模組包檔案不存在，可能已更名、移動或刪除",
-            "MODPACK_MANIFEST_PARSE_ERROR": "模組包清單檔案解析錯誤",
+            "MODPACK_MANIFEST_PARSE_ERROR": "無法讀取整合包清單，請檢查格式或重新下載。",
             "NETWORK_ERROR": "取得模組包所需的模組載入器資訊失敗，請檢查網路連線",
             "MOD_LOADER_VERSION_PARSE_ERROR": "無法辨識模組包所需的模組載入器版本"
           }
@@ -3346,15 +3561,11 @@
     "back": "切換到介面 A",
     "brand": "四川农业大学",
     "community": "四川农业大学玩家社群",
-    "greeting": "在川农，開啟你的方塊世界。",
-    "localPreview": "Indev 19.4",
+    "localPreview": "Indev 19.5",
     "navigation": "主導覽",
     "preview": "B · 全新介面",
-    "subtitle": "從這裡出發，繼續你的下一段冒險。",
     "switchAccount": "切換帳戶",
-    "tileHint": "拖動標題移動 · 拖動邊緣調整大小",
-    "try": "試用新介面",
-    "workspace": "我的工作臺"
+    "try": "試用新介面"
   },
   "SkinPreview": {
     "cape": "披風",
@@ -3372,7 +3583,7 @@
       "pause": "暫停"
     },
     "error": {
-      "loadSkin": "載入外觀失敗"
+      "loadSkin": "無法載入外觀，請檢查圖片或網路。"
     },
     "toast": {
       "error": "儲存外觀至本機失敗",
@@ -3381,9 +3592,8 @@
   },
   "SpotlightSearchModal": {
     "input": {
-      "placeholder": "聚合搜尋"
+      "placeholder": "搜尋實例、角色或遊戲資源"
     },
-    "tip": "集中一處搜尋本機內容與線上遊戲資源",
     "empty": "無搜尋結果",
     "resource": {
       "mod": "搜尋關於 {{query}} 的模組",
@@ -3404,12 +3614,11 @@
   },
   "StarUsModal": {
     "header": {
-      "title": "在 GitLab 為我們點亮星標"
+      "title": "在 GitLab 為 SAUMCL 加星？"
     },
-    "body": "如果您喜愛 SAUMCL，並希望支援我們，可以在 GitLab 為我們點一顆星嗎？這個小小的動作對我們來說意義重大，能激勵我們為您持續提供特性體驗。",
     "button": {
       "later": "稍後",
-      "starUs": "點亮星標"
+      "starUs": "開啟 GitLab"
     }
   },
   "SyncConfigExportModal": {
@@ -3417,9 +3626,9 @@
       "title": "同步設定 - 匯出"
     },
     "label": {
-      "token": "令牌"
+      "token": "同步碼"
     },
-    "helper": "將上述令牌輸入至待同步的裝置以完成同步",
+    "helper": "在另一部裝置輸入此同步碼。請勿轉傳。",
     "countdown": "{{seconds}} 秒後重新整理"
   },
   "SyncConfigImportModal": {
@@ -3427,20 +3636,20 @@
       "title": "同步設定 - 匯入"
     },
     "label": {
-      "token": "令牌"
+      "token": "同步碼"
     },
-    "helper": "請輸入需同步裝置生成的令牌"
+    "helper": "輸入另一部裝置產生的同步碼。"
   },
   "Tauri": {
     "windowTitle": {
       "gameLog": "遊戲日誌",
-      "gameError": "哎呀！遊戲崩潰了"
+      "gameError": "遊戲崩潰"
     }
   },
   "UnavailableExePathAlertDialog": {
     "dialog": {
       "title": "無效的執行路徑",
-      "content": "您正在暫存或非法目錄下執行 SAUMCL，您的設定和遊戲資料可能遺失。請將 SAUMCL 移動到其他位置後再次執行。",
+      "content": "目前的位置可能導致設定和遊戲資料遺失，請將 SAUMCL 移至固定資料夾後再執行。",
       "btnContinue": "仍要執行"
     }
   },
@@ -3480,13 +3689,13 @@
   },
   "WelcomeAndTermsModal": {
     "header": {
-      "title": "歡迎！"
+      "title": "歡迎使用 SAUMCL"
     },
     "body": {
-      "text": "歡迎使用 SAUMCL！開始前，請閱讀<terms>專案說明</terms>。"
+      "text": "請先閱讀<terms>專案說明</terms>。"
     },
     "warning": {
-      "unstableVersion": "您正在使用{{versionLabel}}的 SAUMCL，部分功能可能不穩定或未開發完成，歡迎報告使用問題與功能建議。",
+      "unstableVersion": "目前為{{versionLabel}}，部分功能可能不穩定。",
       "winArm64Notice": "SAUMCL 現已支援 Windows on Arm 平臺。<br/>如您正在使用 <b>高通</b> 平臺，您可能需要安裝 <glpack>OpenGL 相容包</glpack> 後才能進行遊戲。"
     },
     "button": {

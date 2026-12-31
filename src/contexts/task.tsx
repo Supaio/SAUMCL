@@ -84,6 +84,7 @@ export const TaskContextProvider: React.FC<{ children: React.ReactNode }> = ({
         iconSrc,
         gameDirectory,
         sourceDirectory,
+        upgrade,
       } = settings;
       try {
         await InstanceService.installCurseForgeZip(
@@ -92,7 +93,8 @@ export const TaskContextProvider: React.FC<{ children: React.ReactNode }> = ({
           gameDirectory,
           name,
           description,
-          iconSrc
+          iconSrc,
+          upgrade
         );
       } catch (error) {
         toast({
@@ -108,6 +110,7 @@ export const TaskContextProvider: React.FC<{ children: React.ReactNode }> = ({
         openSharedModal("import-modpack", {
           path,
           publishedRelease,
+          upgradeInstanceId: upgrade?.instanceId,
           previousSettings: settings,
         });
       }
@@ -674,8 +677,17 @@ export const TaskContextProvider: React.FC<{ children: React.ReactNode }> = ({
                 if (group && group.taskDescs.length > 0) {
                   const projectId = Number(params.param1);
                   const fileId = Number(params.param2);
+                  let upgradeInstanceId: string | undefined;
+                  if (params.param3) {
+                    try {
+                      upgradeInstanceId = decodeURIComponent(params.param3);
+                    } catch {
+                      break;
+                    }
+                  }
                   openSharedModal("import-modpack", {
                     path: group.taskDescs[0].payload.dest,
+                    upgradeInstanceId,
                     publishedRelease:
                       Number.isSafeInteger(projectId) &&
                       projectId > 0 &&

@@ -21,6 +21,7 @@ import { useRouter } from "next/router";
 import { cloneElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuArrowLeftRight, LuPlus, LuSettings } from "react-icons/lu";
+import BedrockLaunchButton from "@/components/bedrock-launch-button";
 import { CommonIconButton } from "@/components/common/common-icon-button";
 import { CompactButtonGroup } from "@/components/common/compact-button-group";
 import InstancesView from "@/components/instances-view";
@@ -185,6 +186,7 @@ const HomeButtonGroup = () => {
       </Card>
 
       <VStack align="flex-end" spacing={2}>
+        <BedrockLaunchButton />
         <Box position="relative" data-cow-obstacle>
           <Button
             id="main-launch-button"

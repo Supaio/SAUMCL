@@ -57,6 +57,11 @@ export interface CurseForgeImportStatus {
   prismAvailable: boolean;
 }
 
+export interface ModpackUpgradeOptions {
+  instanceId: string;
+  copySaves: boolean;
+}
+
 export interface CurseForgeImportSettings {
   path: string;
   publishedRelease?: [number, number];
@@ -65,6 +70,7 @@ export interface CurseForgeImportSettings {
   iconSrc: string;
   gameDirectory: GameDirectory;
   sourceDirectory?: string;
+  upgrade?: ModpackUpgradeOptions;
 }
 
 export interface CurseForgeDownloadResult {

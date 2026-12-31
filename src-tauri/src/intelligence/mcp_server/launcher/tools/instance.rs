@@ -208,6 +208,7 @@ pub fn tool_routes() -> Vec<ToolRoute<McpContext>> {
           params.is_install_fabric_api.or(Some(true)),
           params.is_install_qf_api.or(Some(true)),
           params.modpack_version,
+          None,
         )
         .await
       }

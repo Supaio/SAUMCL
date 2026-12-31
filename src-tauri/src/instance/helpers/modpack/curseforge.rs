@@ -1,4 +1,4 @@
-mod downloads;
+pub(crate) mod downloads;
 
 use serde::{Deserialize, Serialize};
 use sjmcl_types::error::SJMCLResult;
@@ -111,7 +111,7 @@ fn parse_loader(id: &str, game: &str) -> Option<ModLoader> {
   })
 }
 
-fn safe_component(name: &str) -> bool {
+pub(crate) fn safe_component(name: &str) -> bool {
   if name.is_empty()
     || name.ends_with(['.', ' '])
     || name
@@ -232,7 +232,7 @@ impl CurseForgeManifest {
       })
   }
 
-  fn required_files(&self) -> HashSet<FileId> {
+  pub(crate) fn required_files(&self) -> HashSet<FileId> {
     self
       .files
       .iter()

@@ -3,8 +3,10 @@ const {
   createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
+  hkdfSync,
   randomUUID,
   sign,
+  verify,
 } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -21,6 +23,65 @@ function keyId(publicKey) {
   return createHash("sha256")
     .update(publicKey.export({ type: "spki", format: "der" }))
     .digest("hex");
+}
+
+// Match PublisherKey::from_grant. Only the public fingerprint is displayed.
+function publisherId(grant, trusted) {
+  const value = grant.trim();
+  const [prefix, header, payload, signature, extra] = value.split(".");
+  if (prefix !== "SAUMCL-MAINT-1" || !signature || extra !== undefined)
+    throw new Error("维护 Key 格式无效。");
+  const meta = JSON.parse(Buffer.from(header, "base64url").toString());
+  const owner = trusted.find((entry) => entry.id === meta.kid);
+  if (
+    !owner ||
+    meta.alg !== "RS256" ||
+    meta.typ !== "JWT" ||
+    !verify(
+      "RSA-SHA256",
+      Buffer.from(`${header}.${payload}`),
+      owner.publicKey,
+      Buffer.from(signature, "base64url")
+    )
+  )
+    throw new Error("无法验证签发人。");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+  if (
+    claims.schema !== 2 ||
+    claims.role !== "maintainer" ||
+    claims.iss !== "saumcl-maintainer" ||
+    claims.aud !== "saumcl-maintenance" ||
+    !/^[0-9a-f]{32}$/i.test(claims.accountUuid) ||
+    /^0+$/.test(claims.accountUuid)
+  )
+    throw new Error("需要绑定账号的维护 Key。");
+  const seed = hkdfSync(
+    "sha256",
+    value,
+    "SAUMCL CLMC publisher v1",
+    "Ed25519",
+    32
+  );
+  // RFC 8410 Ed25519 PKCS#8 prefix, followed by the ephemeral 32-byte seed.
+  const key = createPrivateKey({
+    format: "der",
+    type: "pkcs8",
+    key: Buffer.concat([
+      Buffer.from("302e020100300506032b657004220420", "hex"),
+      Buffer.from(seed),
+    ]),
+  });
+  const { x } = createPublicKey(key).export({ format: "jwk" });
+  return createHash("sha256").update(Buffer.from(x, "base64url")).digest("hex");
+}
+
+function showPublisherId(grant) {
+  try {
+    const trusted = JSON.parse(fs.readFileSync(registryPath, "utf8"));
+    console.log("发布编号（仅用于核对和授权）", publisherId(grant, trusted));
+  } catch {
+    throw new Error("无法核对发布编号，请使用本人签发的原始维护授权文件。");
+  }
 }
 
 function createGrant(privateKey, name, accountUuid) {
@@ -132,6 +193,12 @@ function readPassphrase(prompt) {
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
+  if (command === "publisher-id" && args.length === 1) {
+    const file = assertOutsideRepository(args[0]);
+    if (fs.statSync(file).size > 8192) throw new Error("维护授权文件过大。");
+    showPublisherId(fs.readFileSync(file, "utf8"));
+    return;
+  }
   const allowed =
     command === "init"
       ? ["--dir"]
@@ -209,6 +276,7 @@ async function main() {
     console.log(
       "长期维护授权文件已生成，请只把该 .saumclkey 文件发给对应维护人员。"
     );
+    showPublisherId(grant);
     return;
   }
   console.log(
@@ -219,7 +287,7 @@ async function main() {
   );
 }
 
-module.exports = { assertOutsideRepository, createGrant, keyId };
+module.exports = { assertOutsideRepository, createGrant, keyId, publisherId };
 
 if (require.main === module) {
   main().catch((error) => {

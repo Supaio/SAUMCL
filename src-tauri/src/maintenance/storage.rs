@@ -44,6 +44,86 @@ fn default_next_round() -> Option<u32> {
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CampusMod {
+  pub name: String,
+  pub file_name: String,
+  pub url: String,
+  pub sha1: String,
+}
+
+pub(crate) fn valid_curseforge_mod_url(url: &Url, file: &str) -> bool {
+  if url.scheme() != "https"
+    || !url.username().is_empty()
+    || url.password().is_some()
+    || url.port().is_some()
+    || url.query().is_some()
+    || url.fragment().is_some()
+    || !matches!(
+      url.host_str(),
+      Some("edge.forgecdn.net" | "mediafilez.forgecdn.net" | "media.forgecdn.net")
+    )
+    || !file.to_ascii_lowercase().ends_with(".jar")
+  {
+    return false;
+  }
+  let Some(mut parts) = url.path_segments() else {
+    return false;
+  };
+  parts.next() == Some("files")
+    && parts
+      .next()
+      .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+    && parts
+      .next()
+      .is_some_and(|s| (1..=3).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()))
+    && parts
+      .next()
+      .is_some_and(|s| urlencoding::decode(s).is_ok_and(|name| name == file))
+    && parts.next().is_none()
+}
+
+impl CampusMod {
+  pub fn valid(&self) -> bool {
+    let file = &self.file_name;
+    !self.name.trim().is_empty()
+      && self.name.len() <= 256
+      && file.len() <= 240
+      && !file.starts_with(['.', ' '])
+      && file.to_ascii_lowercase().ends_with(".jar")
+      && !file
+        .chars()
+        .any(|c| c.is_control() || "\\/:<>\"|?*".contains(c))
+      && self.sha1.len() == 40
+      && self.sha1.bytes().all(|b| b.is_ascii_hexdigit())
+      && (self.url.is_empty()
+        || (self.url.len() <= 2048
+          && Url::parse(&self.url).is_ok_and(|url| {
+            valid_curseforge_mod_url(&url, file)
+              || (url.scheme() == "https"
+                && url.host_str() == Some("cdn.modrinth.com")
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.port().is_none()
+                && url.path().starts_with("/data/")
+                && url.path().to_ascii_lowercase().ends_with(".jar"))
+          })))
+  }
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CampusClient {
+  pub source: String,
+  pub name: String,
+  pub project_id: Option<u64>,
+  pub file_id: Option<u64>,
+  pub preload: bool,
+  pub included_mods: Vec<String>,
+  pub extra_mods: Vec<CampusMod>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CampusDraft {
   pub schema_version: u32,
   pub server_name: String,
@@ -55,6 +135,8 @@ pub struct CampusDraft {
   pub modpack_url: String,
   #[serde(default)]
   pub modpack_sha256: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub client: Option<CampusClient>,
   pub announcement: String,
   pub maintenance: bool,
   #[serde(default)]
@@ -79,6 +161,7 @@ impl Default for CampusDraft {
       modpack_version: String::new(),
       modpack_url: String::new(),
       modpack_sha256: String::new(),
+      client: None,
       announcement: String::new(),
       maintenance: true,
       current_round: None,
@@ -90,7 +173,61 @@ impl Default for CampusDraft {
 }
 
 impl CampusDraft {
+  pub fn has_pack(&self) -> bool {
+    !self.modpack_url.trim().is_empty() || self.local_pack()
+  }
+
+  pub fn local_pack(&self) -> bool {
+    self.client.as_ref().is_some_and(|c| c.source == "local") && !self.modpack_sha256.is_empty()
+  }
+
+  pub fn extra_mods(&self) -> &[CampusMod] {
+    self
+      .client
+      .as_ref()
+      .map_or(&[], |client| &client.extra_mods)
+  }
+
+  pub fn contains_local_files(&self) -> bool {
+    self.local_pack() || self.extra_mods().iter().any(|item| item.url.is_empty())
+  }
+
   pub fn validate(&self) -> Result<(), MaintenanceError> {
+    if let Some(client) = &self.client {
+      let mut names = std::collections::HashSet::new();
+      let mut hashes = std::collections::HashSet::new();
+      let valid_source = match client.source.as_str() {
+        "curseforge" => {
+          client.project_id.is_some_and(|id| id > 0)
+            && client.file_id.is_some_and(|id| id > 0)
+            && !self.modpack_url.is_empty()
+        }
+        "local" => self.local_pack() && self.modpack_url.is_empty(),
+        "modrinth" => !self.modpack_url.is_empty(),
+        "direct" => true,
+        _ => false,
+      };
+      if !valid_source
+        || client.name.len() > 256
+        || (client.source != "curseforge"
+          && (client.project_id.is_some() || client.file_id.is_some()))
+        || client.included_mods.len() > 2000
+        || client
+          .included_mods
+          .iter()
+          .any(|name| name.is_empty() || name.len() > 256 || !names.insert(name.to_lowercase()))
+        || client.extra_mods.len() > 100
+        || client.extra_mods.iter().any(|item| {
+          !item.valid()
+            || !names.insert(item.file_name.to_lowercase())
+            || !hashes.insert(item.sha1.to_ascii_lowercase())
+        })
+        || (!self.has_pack() && !client.extra_mods.is_empty())
+        || serde_json::to_vec_pretty(self).map_or(true, |bytes| bytes.len() + 1 > 64 * 1024)
+      {
+        return Err(MaintenanceError::InvalidDraft);
+      }
+    }
     if self.schema_version != 1
       || self.server_name.chars().count() > 120
       || self.server_address.len() > 255
@@ -249,6 +386,22 @@ impl MaintenanceStore {
     Ok(())
   }
 
+  // Verify the exact bytes used to sign this publication, even after an account
+  // switch or replacement of the saved authorization. Never return them to IPC.
+  pub(super) fn publishing_grant(&self) -> Result<String, MaintenanceError> {
+    let path = self.key_path()?;
+    if fs::metadata(&path)
+      .map_err(|_| MaintenanceError::Unauthorized)?
+      .len()
+      > MAX_KEY_BYTES as u64
+    {
+      return Err(MaintenanceError::InvalidKey);
+    }
+    let grant = fs::read_to_string(path).map_err(|_| MaintenanceError::Unauthorized)?;
+    self.verify_for_account(&grant)?;
+    Ok(grant)
+  }
+
   pub fn load_draft(&self) -> Result<CampusDraft, MaintenanceError> {
     self.require_authorization()?;
     let text = match fs::read_to_string(self.directory.join("campus-draft.json")) {
@@ -271,20 +424,6 @@ impl MaintenanceStore {
       .map_err(|_| MaintenanceError::StorageFailed)
   }
 
-  pub fn export_draft(&self, draft: &CampusDraft, path: &Path) -> Result<(), MaintenanceError> {
-    self.require_authorization()?;
-    draft.validate()?;
-    if !path
-      .extension()
-      .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
-      || path == self.directory.join("campus-draft.json")
-    {
-      return Err(MaintenanceError::InvalidDraft);
-    }
-    let text = serde_json::to_string_pretty(draft).map_err(|_| MaintenanceError::InvalidDraft)?;
-    fs::write(path, text).map_err(|_| MaintenanceError::StorageFailed)
-  }
-
   pub fn apply_preview(&self, draft: &CampusDraft) -> Result<(), MaintenanceError> {
     self.require_authorization()?;
     draft.validate()?;
@@ -292,6 +431,15 @@ impl MaintenanceStore {
     fs::create_dir_all(&self.directory).map_err(|_| MaintenanceError::StorageFailed)?;
     fs::write(self.directory.join("campus-preview.json"), text)
       .map_err(|_| MaintenanceError::StorageFailed)
+  }
+
+  pub fn clear_preview(&self) -> Result<(), MaintenanceError> {
+    self.require_authorization()?;
+    match fs::remove_file(self.directory.join("campus-preview.json")) {
+      Ok(()) => Ok(()),
+      Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+      Err(_) => Err(MaintenanceError::StorageFailed),
+    }
   }
 
   pub fn load_preview(&self) -> Result<Option<CampusDraft>, MaintenanceError> {
@@ -317,6 +465,58 @@ mod tests {
   use crate::maintenance::auth::MaintenanceError;
   use crate::maintenance::auth::tests::{account_uuid, trusted_keys, valid_key};
   use crate::maintenance::storage::{CampusDraft, MaintenanceStore};
+
+  #[test]
+  fn legacy_drafts_load_without_writes_and_keep_the_previous_preview_when_upgraded() {
+    let dir = std::env::temp_dir().join(format!("saumcl-upgrade-{}", uuid::Uuid::new_v4()));
+    let store = MaintenanceStore::new(dir.clone(), trusted_keys(), Some(account_uuid()));
+    store.activate(&valid_key()).unwrap();
+    let path = dir.join("campus-draft.json");
+    let legacy = serde_json::json!({
+      "schemaVersion":1, "serverName":"Demo", "serverAddress":"demo.example.invalid",
+      "minecraftVersion":"1.20.1", "loader":"forge", "loaderVersion":"47.2.0",
+      "modpackVersion":"1.0", "modpackUrl":"https://example.invalid/demo.mrpack",
+      "announcement":"Original notice", "maintenance":true
+    });
+    let bytes = serde_json::to_vec(&legacy).unwrap();
+    fs::write(&path, &bytes).unwrap();
+    let old = store.load_draft().unwrap();
+    assert!(old.client.is_none() && old.modpack_sha256.is_empty());
+    assert_eq!(old.next_round, Some(20));
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let mut pure = serde_json::to_value(old).unwrap();
+    pure["client"] = serde_json::json!({
+      "source":"modrinth", "name":"Demo", "projectId":null, "fileId":null,
+      "preload":true, "includedMods":["base.jar"],
+      "extraMods":[{"name":"A", "fileName":"a.jar", "sha1":"a".repeat(40),
+        "url":"https://cdn.modrinth.com/data/demo/versions/1/a.jar"}]
+    });
+    fs::write(&path, pure.to_string()).unwrap();
+    store.apply_preview(&store.load_draft().unwrap()).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), pure.to_string());
+    let mut mixed = pure.clone();
+    mixed["client"]["extraMods"]
+      .as_array_mut()
+      .unwrap()
+      .push(serde_json::json!({
+        "name":"B", "fileName":"b.jar", "sha1":"b".repeat(40),
+        "url":"https://edge.forgecdn.net/files/12/3/b.jar"
+      }));
+    let mut draft: CampusDraft = serde_json::from_value(mixed.clone()).unwrap();
+    store.save_draft(&draft).unwrap();
+    draft.client.as_mut().unwrap().extra_mods[1].sha1.clear();
+    assert!(store.save_draft(&draft).is_err());
+    let reopened = MaintenanceStore::new(dir.clone(), trusted_keys(), Some(account_uuid()));
+    assert_eq!(
+      serde_json::to_value(reopened.load_draft().unwrap()).unwrap(),
+      mixed
+    );
+    assert_eq!(
+      serde_json::to_value(reopened.load_preview().unwrap()).unwrap(),
+      pure
+    );
+    fs::remove_dir_all(dir).unwrap();
+  }
 
   #[test]
   fn authorization_survives_restart_and_draft_changes_but_local_exit_locks_again() {
@@ -347,24 +547,16 @@ mod tests {
       restarted.load_preview().unwrap().unwrap().modpack_version,
       "next-pack"
     );
-    assert!(matches!(
-      restarted.export_draft(&draft, &restarted.key_path().unwrap()),
-      Err(MaintenanceError::InvalidDraft)
-    ));
-    let export = directory.join("export.json");
-    restarted.export_draft(&draft, &export).unwrap();
-    let exported = fs::read_to_string(&export).unwrap();
-    assert!(!exported.contains("SAUMCL-MAINT-1"));
-    assert!(!exported.contains("authorization"));
+    restarted.clear_preview().unwrap();
+    restarted.clear_preview().unwrap();
+    assert!(restarted.load_preview().unwrap().is_none());
+    assert_eq!(restarted.load_draft().unwrap().modpack_version, "next-pack");
+    restarted.apply_preview(&draft).unwrap();
     restarted.deactivate().unwrap();
     assert!(restarted.status().unwrap().identity.is_none());
     assert!(restarted.load_preview().unwrap().is_none());
     assert!(matches!(
       restarted.apply_preview(&draft),
-      Err(MaintenanceError::Unauthorized)
-    ));
-    assert!(matches!(
-      restarted.export_draft(&draft, &export),
       Err(MaintenanceError::Unauthorized)
     ));
     restarted.activate(&key).unwrap();
@@ -399,6 +591,10 @@ mod tests {
     assert!(player.status().unwrap().invalid_saved_key);
     assert!(player.load_preview().unwrap().is_none());
     assert!(signed_out.load_preview().unwrap().is_none());
+    assert!(matches!(
+      player.clear_preview(),
+      Err(MaintenanceError::Unauthorized)
+    ));
     assert!(matches!(
       player.load_draft(),
       Err(MaintenanceError::Unauthorized)

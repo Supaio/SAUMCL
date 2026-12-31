@@ -38,6 +38,7 @@ import {
 } from "@/components/special/file-dnd-overlay";
 import { useGuidedTour } from "@/components/special/guided-tour-provider";
 import WindowTitlebar from "@/components/window-titlebar";
+import { CampusProvider } from "@/contexts/campus";
 import { useLauncherConfig } from "@/contexts/config";
 import { useCowDrop } from "@/contexts/cow-drop";
 import { useExtensionHost } from "@/contexts/extension/host";
@@ -362,7 +363,7 @@ const MainLayout = ({ children }: MainLayoutProps) => {
       </Center>
     );
 
-  return (
+  const main = (
     <Flex
       direction="column"
       h="100vh"
@@ -436,6 +437,7 @@ const MainLayout = ({ children }: MainLayoutProps) => {
       </Box>
     </Flex>
   );
+  return <CampusProvider>{main}</CampusProvider>;
 };
 
 // Support modpack and extension import by DnD on the whole main-layout level.

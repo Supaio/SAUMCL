@@ -491,9 +491,6 @@ const AppearanceSettingsPage = () => {
         },
         {
           title: t("AppearanceSettingsPage.theme.settings.showHomeGlobe.title"),
-          description: t(
-            "AppearanceSettingsPage.theme.settings.showHomeGlobe.description"
-          ),
           children: (
             <Switch
               id="home-globe-switch"

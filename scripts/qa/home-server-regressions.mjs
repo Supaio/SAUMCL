@@ -7,7 +7,14 @@ import {
   campusClientIdentity,
   campusInstanceCandidates,
   campusInstanceKey,
+  campusJoinBlock,
+  campusModConflict,
+  campusModSource,
   campusRoundEnded,
+  canPreloadCampus,
+  hasCampusPack,
+  hasLocalFiles,
+  newCampusClient,
   observeCampus,
   parseCampusProfile,
   selectCampusInstance,
@@ -24,6 +31,201 @@ const installed = (id, fields = {}) => ({
   ...instance(id),
   modLoader: { loaderType: "Unknown", status: "Installed", version: "" },
   ...fields,
+});
+
+test("the preview can preload local packs but public profiles cannot point to local files", () => {
+  const local = {
+    ...campus,
+    maintenance: true,
+    modpackVersion: "1",
+    modpackSha256: "f".repeat(64),
+    modpackUrl: "",
+    client: { ...newCampusClient(), source: "local" },
+  };
+  assert.ok(hasCampusPack(local));
+  assert.ok(hasLocalFiles(local));
+  assert.ok(canPreloadCampus(local));
+  assert.equal(parseCampusProfile(local), null);
+  assert.equal(
+    canPreloadCampus({ ...local, client: { ...local.client, preload: false } }),
+    false
+  );
+  assert.equal(hasCampusPack({ ...local, modpackSha256: "" }), false);
+  const remote = {
+    ...local,
+    modpackUrl: "https://example.invalid/client.zip",
+    client: {
+      ...newCampusClient(),
+      source: "curseforge",
+      projectId: 12,
+      fileId: 34,
+      includedMods: ["Base.jar"],
+    },
+  };
+  assert.deepEqual(parseCampusProfile(remote)?.client, remote.client);
+  assert.equal(hasLocalFiles(remote), false);
+  const localMod = {
+    name: "Sample",
+    fileName: "sample.jar",
+    url: "",
+    sha1: "c".repeat(40),
+  };
+  const mixed = {
+    ...remote,
+    client: { ...remote.client, extraMods: [localMod] },
+  };
+  assert.equal(hasLocalFiles(mixed), true);
+  assert.equal(parseCampusProfile(mixed), null);
+  assert.equal(
+    parseCampusProfile({
+      ...remote,
+      client: { ...remote.client, includedMods: [false] },
+    }),
+    null
+  );
+});
+
+test("a public client can mix Modrinth and CurseForge additions with exact file names", () => {
+  const mod = {
+    name: "Sample",
+    fileName: "sample 2.jar",
+    url: "https://mediafilez.forgecdn.net/files/123/4/sample%202.jar",
+    sha1: "a".repeat(40),
+  };
+  const other = {
+    name: "Base",
+    fileName: "base.jar",
+    url: "https://cdn.modrinth.com/data/example/versions/1/base.jar",
+    sha1: "f".repeat(40),
+  };
+  const client = { ...newCampusClient(), extraMods: [mod, other] };
+  const draft = {
+    ...campus,
+    client,
+    modpackUrl: "https://example.invalid/pack.zip",
+  };
+  assert.equal(campusModSource(mod.url, mod.fileName), "CurseForge");
+  assert.equal(campusModSource(other.url, other.fileName), "Modrinth");
+  assert.deepEqual(parseCampusProfile(draft)?.client, client);
+  for (const url of [
+    mod.url + "?ref=x",
+    mod.url.replace("net", "net.invalid"),
+    mod.url.replace("sample", "another"),
+    mod.url.replace("%20", "%XX"),
+    mod.url.replace("https:", "http:"),
+  ]) {
+    const invalid = { ...client, extraMods: [{ ...mod, url }] };
+    assert.equal(parseCampusProfile({ ...draft, client: invalid }), null);
+  }
+});
+
+test("mod lists detect duplicates and only file changes invalidate the installed client", () => {
+  const a = { name: "A", fileName: "a.jar", sha1: "a".repeat(40), url: "" };
+  const b = { name: "B", fileName: "b.jar", sha1: "b".repeat(40), url: "" };
+  const client = {
+    ...newCampusClient(),
+    includedMods: ["base.jar"],
+    extraMods: [a],
+  };
+  assert.equal(
+    campusModConflict(client, { ...b, fileName: "BASE.JAR" }),
+    "inPack"
+  );
+  for (const change of [
+    { fileName: "A.jar" },
+    { sha1: a.sha1.toUpperCase() },
+    { name: "a" },
+  ])
+    assert.equal(campusModConflict(client, { ...b, ...change }), "duplicate");
+  assert.equal(campusModConflict(client, b), null);
+  const identity = (extraMods) =>
+    campusClientIdentity({ ...campus, client: { ...client, extraMods } });
+  assert.equal(identity([]), campusClientIdentity(campus));
+  assert.equal(identity([a, b]), identity([b, { ...a, name: "Label" }]));
+  assert.notEqual(identity([a]), identity([b]));
+  assert.notEqual(identity([a]), identity([{ ...a, sha1: b.sha1 }]));
+  assert.notEqual(identity([a]), identity([{ ...a, fileName: b.fileName }]));
+  assert.notEqual(
+    campusInstanceKey(campus),
+    campusInstanceKey({ ...campus, client })
+  );
+});
+
+test("the banner and tile use the same checks before joining campus", () => {
+  const open = { ...campus, maintenance: false };
+  const current = installed("ready");
+  const ready = {
+    ended: false,
+    loading: false,
+    candidates: [current],
+    current,
+  };
+  assert.equal(campusJoinBlock(open, ready), null);
+  assert.equal(
+    campusJoinBlock({ ...open, serverAddress: "" }, ready),
+    "addressPending"
+  );
+  assert.equal(
+    campusJoinBlock({ ...open, maintenance: true }, ready),
+    "maintenance"
+  );
+  assert.equal(
+    campusJoinBlock({ ...open, roundState: "ended" }, ready),
+    "status.ended"
+  );
+  assert.equal(
+    campusJoinBlock(open, { ...ready, ended: true }),
+    "status.ended"
+  );
+  assert.equal(campusJoinBlock(open, { ...ready, loading: true }), "loading");
+  const empty = { ...ready, current: undefined, candidates: [] };
+  assert.equal(campusJoinBlock(open, empty), "noCampusInstance");
+  assert.equal(
+    campusJoinBlock(open, { ...ready, current: undefined }),
+    "chooseCampusInstance"
+  );
+  const pack = { ...open, modpackUrl: "https://example.invalid/pack.zip" };
+  assert.equal(campusJoinBlock(pack, empty), "packVersionRequired");
+  assert.equal(
+    campusJoinBlock({ ...pack, modpackVersion: "20.1" }, empty),
+    null
+  );
+});
+
+test("maintenance can offer a pack before the server address is known, without allowing a join", () => {
+  const draft = {
+    ...profile,
+    maintenance: true,
+    currentRound: 20,
+    roundState: "auto",
+    serverAddress: "",
+    modpackUrl: "https://example.invalid/client.mrpack",
+    modpackVersion: "20.1",
+  };
+  assert.equal(canPreloadCampus(draft), true);
+  assert.equal(
+    campusJoinBlock(draft, { ended: false, loading: false, candidates: [] }),
+    "maintenance"
+  );
+  for (const change of [
+    { roundState: "ended" },
+    { modpackVersion: " " },
+    { modpackUrl: "" },
+    { maintenance: false },
+  ]) {
+    assert.equal(canPreloadCampus({ ...draft, ...change }), false);
+  }
+  const opened = {
+    ...draft,
+    maintenance: false,
+    serverAddress: campus.serverAddress,
+  };
+  assert.equal(canPreloadCampus(opened), false);
+  assert.equal(campusClientIdentity(draft), campusClientIdentity(opened));
+  assert.equal(
+    campusJoinBlock(opened, { ended: false, loading: false, candidates: [] }),
+    null
+  );
 });
 
 test("managed client identity follows pack content while address-only changes reuse it", () => {
@@ -97,6 +299,11 @@ test("campus candidates reject mismatched game, loader and pack versions", () =>
     modpackVersion: "20.1",
   });
   const wrongClients = [
+    {
+      ...client,
+      id: "incomplete",
+      modLoader: { ...client.modLoader, status: "Installing" },
+    },
     { ...client, id: "game", version: "1.21.7" },
     installed("vanilla", { modpackVersion: "20.1" }),
     {

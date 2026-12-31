@@ -18,22 +18,33 @@ import {
 } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CampusPackSummary } from "@/components/campus-mod-list";
 import { useLauncherConfig } from "@/contexts/config";
 import { useCowDrop } from "@/contexts/cow-drop";
 import { useGlobalDataDispatch } from "@/contexts/global-data";
 import { useSharedModals } from "@/contexts/shared-modal";
 import { CampusDraft } from "@/models/maintenance";
 import { CampusInstallStatus, CampusService } from "@/services/campus";
-import { HomeServersService } from "@/services/home-servers";
+import {
+  type CampusConfigResult,
+  HomeServersService,
+} from "@/services/home-servers";
 import { InstanceService } from "@/services/instance";
-import { campusClientIdentity, campusInstanceKey } from "@/utils/home-servers";
+import {
+  campusClientIdentity,
+  campusInstanceKey,
+  canPreloadCampus,
+  hasCampusPack,
+} from "@/utils/home-servers";
 
 interface CampusClientModalProps extends Omit<ModalProps, "children"> {
   preferredInstanceId?: string;
+  preloadOnly?: boolean;
 }
 
 const CampusClientModal = ({
   preferredInstanceId,
+  preloadOnly = false,
   ...props
 }: CampusClientModalProps) => {
   const { t } = useTranslation();
@@ -48,11 +59,13 @@ const CampusClientModal = ({
   const [busy, setBusy] = useState(true);
   const [ready, setReady] = useState<{
     id: string;
-    profile: CampusDraft;
+    config: CampusConfigResult;
   } | null>(null);
+  const initialConfig = useRef(HomeServersService.currentCampus);
   const currentRequest = useRef(requestId);
   currentRequest.current = requestId;
   const started = useRef("");
+  const preparing = useRef("");
   const closed = useRef(false);
   const canLaunchRef = useRef(canLaunchGame);
   canLaunchRef.current = canLaunchGame;
@@ -61,16 +74,17 @@ const CampusClientModal = ({
     closed.current = false;
     return () => {
       closed.current = true;
-      const operation = currentRequest.current;
+      const operation = preparing.current;
       // Strict Mode replays effects without actually closing the modal.
       queueMicrotask(() => {
-        if (closed.current)
+        if (closed.current && operation)
           void CampusService.cancel(operation).catch(() => {});
       });
     };
   }, []);
 
   useEffect(() => {
+    if (!busy || ready) return;
     const poll = async () => {
       try {
         const next = await CampusService.status();
@@ -87,30 +101,40 @@ const CampusClientModal = ({
     const timer = setInterval(() => void poll(), 500);
     void poll();
     return () => clearInterval(timer);
-  }, [requestId]);
+  }, [requestId, busy, ready]);
 
   const handleClose = useCallback(() => {
     closed.current = true;
-    void CampusService.cancel(currentRequest.current).catch(() => {});
     props.onClose();
   }, [props]);
 
-  const handleJoin = useCallback(
-    async (id: string, preparedProfile: CampusDraft, operation: string) => {
-      const latest = await HomeServersService.retrieveCampus();
+  const finishPreparation = useCallback(
+    async (id: string, prepared: CampusConfigResult, operation: string) => {
+      const latest = prepared.stale
+        ? HomeServersService.currentCampus
+        : await HomeServersService.retrieveCampus().catch(() => null);
       if (closed.current || currentRequest.current !== operation) return;
       if (
+        !latest ||
+        (latest.stale &&
+          (!prepared.stale ||
+            campusInstanceKey(latest.profile) !==
+              campusInstanceKey(prepared.profile)))
+      )
+        throw "SYNC_FAILED";
+      if (
+        prepared.preview !== latest.preview ||
         campusClientIdentity(latest.profile) !==
-        campusClientIdentity(preparedProfile)
+          campusClientIdentity(prepared.profile)
       )
         throw "CONFIG_CHANGED";
       if (
-        !latest.profile.serverAddress ||
-        latest.profile.maintenance ||
-        latest.profile.roundState === "ended"
+        latest.profile.roundState === "ended" ||
+        (!preloadOnly &&
+          (!latest.profile.serverAddress || latest.profile.maintenance))
       )
         throw "CAMPUS_UNAVAILABLE";
-      if (!canLaunchRef.current()) throw "COW_BLOCKED";
+      if (!preloadOnly && !canLaunchRef.current()) throw "COW_BLOCKED";
       const instances = await InstanceService.retrieveInstanceList();
       if (closed.current || currentRequest.current !== operation) return;
       if (
@@ -131,13 +155,15 @@ const CampusClientModal = ({
       } catch {
         // The installed receipt still allows discovery after restarting.
       }
+      // A pre-download never authorizes launching, even if maintenance just ended.
+      if (preloadOnly) return;
       props.onClose();
       openSharedModal("launch", {
         instanceId: id,
         quickPlayMultiplayer: latest.profile.serverAddress,
       });
     },
-    [getJavaInfos, openSharedModal, props, setInstanceList]
+    [getJavaInfos, openSharedModal, preloadOnly, props, setInstanceList]
   );
 
   useEffect(() => {
@@ -150,27 +176,42 @@ const CampusClientModal = ({
     setProgress(null);
     const run = async () => {
       try {
-        const next = await HomeServersService.retrieveCampus();
+        // The join button has already fetched the latest profile. Only retries need another read.
+        const initial = initialConfig.current;
+        initialConfig.current = null;
+        const next =
+          initial ??
+          (await HomeServersService.retrieveCampus().catch(() => null));
         if (closed.current || currentRequest.current !== requestId) return;
+        if (!next || (next.stale && (preloadOnly || !initial?.stale)))
+          throw "SYNC_FAILED";
+        if (preloadOnly && !canPreloadCampus(next.profile))
+          throw "CONFIG_CHANGED";
+        if (!hasCampusPack(next.profile)) throw "CONFIG_CHANGED";
         setProfile(next.profile);
+        preparing.current = requestId;
         const id = await CampusService.prepare(
           next.profile,
           requestId,
-          preferredInstanceId
+          preferredInstanceId,
+          next.stale,
+          preloadOnly
         );
+        preparing.current = "";
         if (closed.current || currentRequest.current !== requestId) return;
-        setReady({ id, profile: next.profile });
-        await handleJoin(id, next.profile, requestId);
+        setReady({ id, config: next });
+        await finishPreparation(id, next, requestId);
       } catch (failure) {
         if (!closed.current && currentRequest.current === requestId)
           setError(String(failure));
       } finally {
+        if (preparing.current === requestId) preparing.current = "";
         if (!closed.current && currentRequest.current === requestId)
           setBusy(false);
       }
     };
     void run();
-  }, [handleJoin, preferredInstanceId, requestId]);
+  }, [finishPreparation, preferredInstanceId, preloadOnly, requestId]);
 
   const handleRetry = () => {
     setRequestId(crypto.randomUUID());
@@ -180,17 +221,26 @@ const CampusClientModal = ({
     setBusy(true);
     setError("");
     try {
-      await handleJoin(ready.id, ready.profile, currentRequest.current);
+      await finishPreparation(ready.id, ready.config, currentRequest.current);
     } catch (failure) {
       if (!closed.current) setError(String(failure));
     } finally {
       if (!closed.current) setBusy(false);
     }
   };
-  const phase = progress?.phase || "preparing";
-  const percent = progress?.total
-    ? Math.min(100, (progress.current * 100) / progress.total)
-    : undefined;
+  const phase = error
+    ? "failed"
+    : ready
+      ? "complete"
+      : progress?.phase || "preparing";
+  const canContinue =
+    ready &&
+    ["COW_BLOCKED", "SYNC_FAILED", "CAMPUS_UNAVAILABLE"].includes(error);
+  const percent = ready
+    ? 100
+    : progress?.total
+      ? Math.min(100, (progress.current * 100) / progress.total)
+      : undefined;
   const size = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
 
   return (
@@ -202,21 +252,38 @@ const CampusClientModal = ({
     >
       <ModalOverlay />
       <ModalContent id="campus-client-modal">
-        <ModalHeader>{t("CampusClientModal.title")}</ModalHeader>
+        <ModalHeader>
+          {t(
+            preloadOnly ? "HomeServersCard.preload" : "CampusClientModal.title"
+          )}
+        </ModalHeader>
         <ModalCloseButton />
         <ModalBody>
           <VStack align="stretch" spacing={4}>
             {profile && (
               <Box>
                 <Text fontWeight="semibold">{profile.serverName}</Text>
-                <Text fontSize="sm" className="secondary-text">
-                  {t("CampusClientModal.version", {
-                    version: profile.modpackVersion || profile.minecraftVersion,
-                  })}
-                </Text>
+                {profile.client ? (
+                  <CampusPackSummary profile={profile} />
+                ) : (
+                  <Text fontSize="sm" className="secondary-text">
+                    {t("CampusClientModal.version", {
+                      version:
+                        profile.modpackVersion || profile.minecraftVersion,
+                    })}
+                  </Text>
+                )}
               </Box>
             )}
-            <Text fontSize="sm">{t("CampusClientModal.description")}</Text>
+            {!ready && !error && (
+              <Text fontSize="sm">
+                {t(
+                  preloadOnly
+                    ? "CampusClientModal.preloadDescription"
+                    : "CampusClientModal.description"
+                )}
+              </Text>
+            )}
             <Box aria-live="polite">
               <HStack justify="space-between" mb={2}>
                 <Text fontSize="sm">
@@ -230,11 +297,11 @@ const CampusClientModal = ({
               </HStack>
               <Progress
                 isIndeterminate={busy && percent === undefined}
-                value={percent ?? (ready ? 100 : 0)}
+                value={percent ?? 0}
                 borderRadius="md"
                 colorScheme={config.appearance.theme.primaryColor}
               />
-              {progress && progress.current > 0 && (
+              {!ready && !error && progress && progress.current > 0 && (
                 <Text fontSize="xs" mt={1} className="secondary-text">
                   {size(progress.current)}
                   {progress.total ? ` / ${size(progress.total)}` : ""}
@@ -251,25 +318,25 @@ const CampusClientModal = ({
                 </Text>
               </Alert>
             )}
-            <Text fontSize="xs" className="secondary-text">
-              {t("CampusClientModal.preserveData")}
-            </Text>
+            {!ready && (
+              <Text fontSize="xs" className="secondary-text">
+                {t("CampusClientModal.preserveData")}
+              </Text>
+            )}
           </VStack>
         </ModalBody>
         <ModalFooter gap={2}>
           <Button size="sm" variant="ghost" onClick={handleClose}>
-            {t("General.cancel")}
+            {t(ready ? "General.close" : "General.cancel")}
           </Button>
           {!busy && error && (
             <Button
               size="sm"
               colorScheme={config.appearance.theme.primaryColor}
-              onClick={
-                error === "COW_BLOCKED" && ready ? handleContinue : handleRetry
-              }
+              onClick={canContinue ? handleContinue : handleRetry}
             >
               {t(
-                error === "COW_BLOCKED" && ready
+                canContinue && !preloadOnly
                   ? "CampusClientModal.continue"
                   : "CampusClientModal.retry"
               )}

@@ -6,7 +6,7 @@
 
 ## 下载
 
-在 [GitHub Releases](https://github.com/Supaio/SAUMCL/releases/latest) 或 [GitLab Releases](https://gitlab.com/Supaio/saumcl/-/releases/permalink/latest) 下载 **Indev 19.4**。
+在 [GitHub Releases](https://github.com/Supaio/SAUMCL/releases/latest) 或 [GitLab Releases](https://gitlab.com/Supaio/saumcl/-/releases/permalink/latest) 下载 **Indev 19.5**。
 
 - Windows x64：`SAUMCL.exe`。
 - Linux x64：`SAUMCL`，运行前执行 `chmod +x ./SAUMCL`。

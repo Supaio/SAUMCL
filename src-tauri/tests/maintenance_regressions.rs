@@ -10,4 +10,10 @@ mod maintenance {
   pub use crate::maintenance_auth as auth;
   pub use crate::maintenance_community as community;
   pub use crate::maintenance_storage as storage;
+  mod gitlab {
+    include!("../src/maintenance/gitlab.rs");
+  }
+  mod publish {
+    include!("../src/maintenance/publish.rs");
+  }
 }

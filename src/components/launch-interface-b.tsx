@@ -1,11 +1,9 @@
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import { LuArrowLeftRight, LuCircleUserRound, LuPlay } from "react-icons/lu";
-import { HomeTileBoard } from "@/components/common/home-tile";
+import BedrockLaunchButton from "@/components/bedrock-launch-button";
+import HomeCompactPanel from "@/components/home-compact-panel";
 import HomeDateQuote from "@/components/home-date-quote";
-import HomeRewardsCard from "@/components/home-rewards-card";
-import HomeServersCard from "@/components/home-servers-card";
-import PlaytimeCalendarCard from "@/components/playtime-calendar-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,7 +11,6 @@ import { useLauncherConfig } from "@/contexts/config";
 import { useCowDrop } from "@/contexts/cow-drop";
 import { useGlobalData } from "@/contexts/global-data";
 import { useSharedModals } from "@/contexts/shared-modal";
-import { HOME_TILE_DEFINITIONS } from "@/models/home-tiles";
 
 const LaunchInterfaceB = () => {
   const { t } = useTranslation();
@@ -42,23 +39,13 @@ const LaunchInterfaceB = () => {
           >
             {t("ShadcnPreview.community")}
           </Badge>
-          <h1>{t("ShadcnPreview.greeting")}</h1>
-          <p>{t("ShadcnPreview.subtitle")}</p>
+          <h1>SAUMCL</h1>
         </div>
         <HomeDateQuote />
       </section>
 
-      <div className="sp-section-title">
-        <h2>{t("ShadcnPreview.workspace")}</h2>
-        <span>{t("ShadcnPreview.tileHint")}</span>
-      </div>
-
       <div className="sp-tiles">
-        <HomeTileBoard definitions={HOME_TILE_DEFINITIONS}>
-          <HomeServersCard />
-          <PlaytimeCalendarCard />
-          <HomeRewardsCard />
-        </HomeTileBoard>
+        <HomeCompactPanel />
       </div>
 
       <Card className="sp-launch-bar" data-cow-obstacle>
@@ -84,6 +71,7 @@ const LaunchInterfaceB = () => {
         </div>
 
         <div className="sp-instance-actions">
+          <BedrockLaunchButton />
           <label className="tw:sr-only" htmlFor="launch-b-instance">
             {t("HeadNavBar.navList.instances")}
           </label>

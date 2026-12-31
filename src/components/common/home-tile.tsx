@@ -11,7 +11,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { type IconType } from "react-icons";
-import { LuGripVertical } from "react-icons/lu";
+import { LuGripVertical, LuLayoutDashboard, LuRows3 } from "react-icons/lu";
+import { CommonIconButton } from "@/components/common/common-icon-button";
 import {
   HOME_TILES_LAYOUT_KEY,
   HomeTileDefinition,
@@ -30,7 +31,10 @@ import {
 
 interface HomeTileContextValue {
   tiles: HomeTileLayout;
+  boardHeight: number;
   activeId: string | null;
+  layoutControl?: ReactNode;
+  firstId: string;
   start: (
     event: ReactPointerEvent<HTMLDivElement>,
     id: string,
@@ -44,24 +48,34 @@ interface HomeTileContextValue {
 }
 const HomeTileContext = createContext<HomeTileContextValue | null>(null);
 
+export const useHomeTileSize = (id: string) =>
+  useContext(HomeTileContext)?.tiles[id];
+
 export const HomeTileBoard = ({
   definitions,
+  storageKey = HOME_TILES_LAYOUT_KEY,
   children,
 }: {
   definitions: HomeTileDefinition[];
+  storageKey?: string;
   children: ReactNode;
 }) => {
   const { t } = useTranslation();
   const viewportRef = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [preferences, setPreferences] = useState<HomeTilePreferences>({});
+  const [column, setColumn] = useState(true);
   const [activeTile, setActiveTile] = useState<{
     id: string;
     rect: HomeTileRect;
   } | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const boundsRef = useRef(bounds);
-  const resolved = resolveHomeTiles(definitions, preferences, bounds);
+  const resolved = resolveHomeTiles(
+    definitions,
+    column ? {} : preferences,
+    bounds
+  );
   const tiles = activeTile
     ? { ...resolved.tiles, [activeTile.id]: activeTile.rect }
     : resolved.tiles;
@@ -69,12 +83,13 @@ export const HomeTileBoard = ({
   boundsRef.current = bounds;
   resolvedRef.current = resolved;
 
-  const commit = (next: HomeTileLayout) => {
+  const commit = (next: HomeTilePreferences, useColumn = false) => {
+    setColumn(useColumn);
     setPreferences(next);
     try {
       localStorage.setItem(
-        HOME_TILES_LAYOUT_KEY,
-        JSON.stringify({ schemaVersion: 1, tiles: next })
+        storageKey,
+        JSON.stringify({ schemaVersion: 1, tiles: next, column: useColumn })
       );
     } catch {
       /* Keep the current session's layout. */
@@ -84,9 +99,10 @@ export const HomeTileBoard = ({
   useEffect(() => {
     let stored: HomeTilePreferences = {};
     try {
-      stored = parseHomeTileLayout(
-        JSON.parse(localStorage.getItem(HOME_TILES_LAYOUT_KEY) || "null")
-      );
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+      stored = parseHomeTileLayout(saved);
+      // Keep the previous arrangement available when switching to the new default.
+      setColumn(saved?.column !== false);
     } catch {
       /* Start with the default layout. */
     }
@@ -130,7 +146,7 @@ export const HomeTileBoard = ({
       observer.disconnect();
       cleanupRef.current?.();
     };
-  }, [definitions]);
+  }, [definitions, storageKey]);
 
   const start = (
     event: ReactPointerEvent<HTMLDivElement>,
@@ -264,7 +280,24 @@ export const HomeTileBoard = ({
     >
       <Box position="relative" w="100%" h={`${resolved.height}px`}>
         <HomeTileContext.Provider
-          value={{ tiles, activeId: activeTile?.id ?? null, start, keyDown }}
+          value={{
+            tiles,
+            boardHeight: bounds.height,
+            activeId: activeTile?.id ?? null,
+            start,
+            keyDown,
+            firstId: definitions[0]?.id,
+            layoutControl: Object.keys(preferences).length > 0 && (
+              <CommonIconButton
+                id="home-tile-column-toggle"
+                icon={column ? LuLayoutDashboard : LuRows3}
+                label={t(column ? "HomeTile.custom" : "HomeTile.column")}
+                size="xs"
+                isDisabled={!!activeTile}
+                onClick={() => commit(preferences, !column)}
+              />
+            ),
+          }}
         >
           {children}
         </HomeTileContext.Provider>
@@ -286,13 +319,16 @@ export const HomeTile = ({
   icon: IconType;
   headerExtra?: ReactNode;
   actions?: ReactNode;
-  children: ReactNode;
+  children: ReactNode | ((moveHandle: ReactNode) => ReactNode);
 }) => {
   const context = useContext(HomeTileContext);
   const { t } = useTranslation();
   if (!context) throw new Error("HomeTile must be inside HomeTileBoard");
   const rect = context.tiles[tileId];
   if (!rect) return null;
+  const compact = typeof children === "function";
+  // Reserve a full line for the body even at the smallest tile height.
+  const headerGap = Math.max(4, Math.min(20, rect.height - 64));
   const handleProps = (operation: HomeTileOperation) => ({
     tabIndex: 0,
     role: "button",
@@ -319,52 +355,95 @@ export const HomeTile = ({
       left={`${rect.x}px`}
       top={`${rect.y}px`}
       w={`${rect.width}px`}
-      h={`${rect.height}px`}
+      h={compact ? "auto" : `${rect.height}px`}
+      maxH={compact ? "100%" : undefined}
+      // Expand upward near the bottom without changing the saved position.
+      transform={
+        compact
+          ? `translateY(min(0px, calc(${context.boardHeight - rect.y}px - 100%)))`
+          : undefined
+      }
       minW={0}
-      p={4}
+      px={compact ? 0 : rect.width < 320 ? 3.5 : 4}
+      pt={compact ? 0 : rect.height < 74 ? 1.5 : rect.height < 144 ? 2.5 : 3}
+      pb={compact ? 0 : rect.height < 74 ? 0.5 : rect.height < 144 ? 1 : 2}
+      borderRadius={compact ? "10px" : undefined}
       overflow="hidden"
       zIndex={context.activeId === tileId ? 2 : 1}
     >
-      <HStack
-        justify="space-between"
-        mb={3}
-        flexShrink={0}
-        minW={0}
-        spacing={2}
-      >
-        <HStack
-          id={`${tileId}-move-handle`}
-          {...handleProps("move")}
-          cursor={context.activeId === tileId ? "grabbing" : "grab"}
-          flex={1}
-          minW={0}
-          spacing={2}
+      {compact ? (
+        <Box
+          minH={0}
+          overflowY="auto"
+          overflowX="hidden"
+          sx={{ scrollbarWidth: "thin" }}
         >
-          <Icon
-            as={LuGripVertical}
-            boxSize={3}
-            className="secondary-text"
+          {children(
+            <Box
+              id={`${tileId}-move-handle`}
+              {...handleProps("move")}
+              cursor={context.activeId === tileId ? "grabbing" : "grab"}
+              flexShrink={0}
+              p="5px"
+              m="-5px"
+              color="var(--home-accent)"
+              borderRadius="md"
+              _hover={{ bg: "blackAlpha.100" }}
+            >
+              <Icon as={icon} boxSize="17px" display="block" />
+            </Box>
+          )}
+        </Box>
+      ) : (
+        <>
+          <HStack
+            justify="space-between"
+            mb={`${headerGap}px`}
             flexShrink={0}
-          />
-          <Icon as={icon} color="blue.400" flexShrink={0} />
-          <Text fontWeight="bold" noOfLines={1}>
-            {title}
-          </Text>
-          {headerExtra}
-        </HStack>
-        {actions}
-      </HStack>
-      <Box flex={1} minW={0} minH={0} overflow="auto">
-        {children}
-      </Box>
+            minW={0}
+            spacing={2}
+          >
+            <HStack
+              id={`${tileId}-move-handle`}
+              {...handleProps("move")}
+              cursor={context.activeId === tileId ? "grabbing" : "grab"}
+              flex={1}
+              minW={0}
+              spacing={2}
+            >
+              <Icon
+                as={LuGripVertical}
+                boxSize={3}
+                className="secondary-text"
+                flexShrink={0}
+              />
+              <Icon as={icon} color="var(--home-accent)" flexShrink={0} />
+              <Text
+                fontSize="0.9375rem"
+                fontWeight="semibold"
+                lineHeight="short"
+                noOfLines={1}
+              >
+                {title}
+              </Text>
+              {headerExtra}
+            </HStack>
+            {tileId === context.firstId && context.layoutControl}
+            {actions}
+          </HStack>
+          <Box flex={1} minW={0} minH={0} overflow="auto">
+            {children}
+          </Box>
+        </>
+      )}
       <Box
         id={`${tileId}-resize-width`}
         {...handleProps("width")}
         position="absolute"
         top={0}
         right={0}
-        bottom="18px"
-        w="8px"
+        bottom={compact ? "12px" : "18px"}
+        w={compact ? "4px" : "8px"}
         cursor="ew-resize"
       />
       <Box
@@ -372,9 +451,9 @@ export const HomeTile = ({
         {...handleProps("height")}
         position="absolute"
         left={0}
-        right="18px"
+        right={compact ? "12px" : "18px"}
         bottom={0}
-        h="8px"
+        h={compact ? "4px" : "8px"}
         cursor="ns-resize"
       />
       <Box
@@ -383,7 +462,10 @@ export const HomeTile = ({
         position="absolute"
         right={0}
         bottom={0}
-        boxSize="18px"
+        boxSize={compact ? "12px" : "18px"}
+        opacity={compact ? 0 : 1}
+        _hover={{ opacity: 1 }}
+        _focusVisible={{ ...handleProps("both")._focusVisible, opacity: 1 }}
         cursor="nwse-resize"
       >
         <Box

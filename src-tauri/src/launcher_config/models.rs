@@ -158,7 +158,7 @@ structstruck::strike! {
     },
     #[default = true]
     pub version_isolation: bool,
-    #[default(LauncherVisiablity::Always)]
+    #[default(LauncherVisiablity::RunningHidden)]
     pub launcher_visibility: LauncherVisiablity,
     pub display_game_log: bool,
     pub advanced_options: struct {

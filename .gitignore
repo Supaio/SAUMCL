@@ -43,6 +43,9 @@ lerna-debug.log*
 
 # env files (can opt-in for committing if needed)
 .env
+/scripts/maintenance/relay/.dev.vars*
+/scripts/maintenance/relay/.env*
+/scripts/maintenance/relay/.wrangler/
 
 # vercel
 .vercel

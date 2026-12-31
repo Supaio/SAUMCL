@@ -1629,7 +1629,6 @@ const ActiveExtensionHostContextProvider: React.FC<{
             title: t("ExtensionHostContextProvider.toast.activateError", {
               name: extension.name,
             }),
-            description: String(error),
             status: "error",
           });
         } finally {

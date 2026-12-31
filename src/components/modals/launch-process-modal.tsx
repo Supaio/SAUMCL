@@ -228,7 +228,7 @@ const LaunchProcessModal: React.FC<LaunchProcessModalProps> = ({
                 setActiveStep(activeStep + 1);
               } else {
                 setErrorPaused(true);
-                setErrorDesc(response.details);
+                setErrorDesc(response.details || response.message);
               }
             });
           AccountService.refreshPlayer(effectiveSelectedPlayer?.id || "").then(
@@ -241,7 +241,7 @@ const LaunchProcessModal: React.FC<LaunchProcessModalProps> = ({
                   },
                   onError: () => {
                     setErrorPaused(true);
-                    setErrorDesc(response.details);
+                    setErrorDesc(response.details || response.message);
                     logger.error(response.details);
                   },
                 });
@@ -338,7 +338,7 @@ const LaunchProcessModal: React.FC<LaunchProcessModalProps> = ({
           }
         } else {
           setErrorPaused(true);
-          setErrorDesc(response.details);
+          setErrorDesc(response.details || response.message);
           currentStep.onErrCallback(response);
           logger.error(response.details);
         }

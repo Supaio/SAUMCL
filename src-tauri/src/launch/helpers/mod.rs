@@ -1,8 +1,13 @@
+#[cfg(target_os = "windows")]
+pub mod bedrock;
 pub mod command_generator;
 pub mod file_validator;
 pub mod graphics_handler;
 pub mod jre_selector;
 pub mod log_parser;
 pub mod lwjgl3ify;
+#[cfg(target_os = "windows")]
+pub mod minecraft_games;
 pub mod misc;
 pub mod process_monitor;
+pub(crate) mod window_lifecycle;
