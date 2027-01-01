@@ -53,6 +53,22 @@ test("unrelated drafts stay private when preparing a release", () => {
   );
 });
 
+test("the publishing draft uses the final tag in its download links", () => {
+  const publishing = release(2, true);
+  publishing.tag_name = "v19.5.1-indev";
+  for (const file of publishing.assets) {
+    file.browser_download_url = `https://github.com/Supaio/SAUMCL/releases/download/untagged-001122aabb/${file.name}`;
+  }
+  const [feed] = buildUpdateFeed([publishing], publishing.id);
+  assert.deepEqual(
+    feed.assets.map((file) => file.browser_download_url),
+    [
+      "https://github.com/Supaio/SAUMCL/releases/download/v19.5.1-indev/SAUMCL.exe",
+      "https://github.com/Supaio/SAUMCL/releases/download/v19.5.1-indev/SAUMCL",
+    ]
+  );
+});
+
 test("incomplete files and metadata assets are not offered as launcher downloads", () => {
   const entry = release(1);
   entry.assets = [

@@ -20,7 +20,14 @@ function buildUpdateFeed(releases, publishingReleaseId) {
           name,
           state,
           size,
-          browser_download_url,
+          browser_download_url:
+            release.draft && release.id === publishingReleaseId
+              ? browser_download_url?.replace(
+                  /^(https:\/\/github\.com\/[^/?#]+\/[^/?#]+\/releases\/download\/)untagged-[a-f0-9]+(?=\/)/,
+                  (_, prefix) =>
+                    `${prefix}${encodeURIComponent(release.tag_name)}`
+                )
+              : browser_download_url,
           ...(digest && { digest }),
         })),
     }))
