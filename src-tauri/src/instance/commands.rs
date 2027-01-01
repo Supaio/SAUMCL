@@ -1297,6 +1297,7 @@ pub(crate) async fn create_instance_with_options(
     dest: instance.version_path.join(format!("{}.jar", name)),
     filename: None,
     sha1: Some(client_download_info.sha1.clone()),
+    sha256: None,
   }));
   let subdirs = get_instance_subdir_paths(
     &app,

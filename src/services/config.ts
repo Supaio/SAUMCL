@@ -1,6 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { LauncherConfig, VersionMetaInfo } from "@/models/config";
+import {
+  LauncherConfig,
+  PortableLauncherSettings,
+  VersionMetaInfo,
+} from "@/models/config";
 import { JavaInfo } from "@/models/misc";
 import { InvokeResponse } from "@/models/response";
 import { responseHandler } from "@/utils/response";
@@ -59,13 +63,34 @@ export class ConfigService {
 
   /**
    * IMPORT the launcher configs from the meta server using the token code.
-   * @returns {Promise<InvokeResponse<LauncherConfig>>} the launcher configs from the server, which have been saved in backend.
+   * Retrieves portable settings for review before applying them.
    */
   @responseHandler("config")
   static async importLauncherConfig(
     code: string
-  ): Promise<InvokeResponse<LauncherConfig>> {
+  ): Promise<InvokeResponse<PortableLauncherSettings>> {
     return await invoke("import_launcher_config", { code });
+  }
+
+  @responseHandler("config")
+  static async exportLauncherConfigFile(
+    path: string
+  ): Promise<InvokeResponse<void>> {
+    return await invoke("export_launcher_config_file", { path });
+  }
+
+  @responseHandler("config")
+  static async readLauncherConfigFile(
+    path: string
+  ): Promise<InvokeResponse<PortableLauncherSettings>> {
+    return await invoke("read_launcher_config_file", { path });
+  }
+
+  @responseHandler("config")
+  static async applyLauncherConfigImport(
+    settings: PortableLauncherSettings
+  ): Promise<InvokeResponse<LauncherConfig>> {
+    return await invoke("apply_launcher_config_import", { settings });
   }
 
   /**
@@ -202,16 +227,19 @@ export class ConfigService {
    * INSTALL the launcher update.
    * @param {string} downloadedFilename The name of the downloaded new version file.
    * @param {boolean} restart Whether to restart the launcher now.
+   * @param {string} version The release version selected for the download.
    * @returns {Promise<InvokeResponse<void>>} Returns void if the update process is started successfully.
    */
   @responseHandler("config")
   static async installLauncherUpdate(
     downloadedFilename: string,
-    restart: boolean
+    restart: boolean,
+    version?: string
   ): Promise<InvokeResponse<void>> {
     return await invoke("install_launcher_update", {
       downloadedFilename,
       restart,
+      version,
     });
   }
 

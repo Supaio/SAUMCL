@@ -551,7 +551,11 @@ const MaintenanceWorkspace = () => {
         </Card>
       )}
       {!loading && status?.identity && (
-        <MaintenanceCommunityPanel onError={handleError} />
+        <MaintenanceCommunityPanel
+          key={status.identity.accountUuid}
+          accountUuid={status.identity.accountUuid}
+          onError={handleError}
+        />
       )}
     </>
   );

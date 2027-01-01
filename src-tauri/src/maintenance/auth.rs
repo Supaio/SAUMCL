@@ -48,7 +48,6 @@ pub enum MaintenanceError {
   Unauthorized,
   InvalidDraft,
   StorageFailed,
-  CollectionFailed,
 }
 
 pub fn verify_key(

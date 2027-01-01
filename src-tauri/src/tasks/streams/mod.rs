@@ -4,7 +4,6 @@ pub mod reporter;
 mod unit;
 
 use futures::Stream;
-use futures::stream::FusedStream;
 use pin_project::pin_project;
 use serde::{Deserialize, Serialize};
 use std::pin::Pin;
@@ -67,26 +66,13 @@ where
 
     let p = self.project();
 
-    p.stream.poll_next(cx).map(|opt| {
-      let mut h = p.handle.write().unwrap();
-      if let Some(item) = &opt {
-        h.report_progress(cx, item.unit_size());
-      } else {
-        h.mark_completed();
-      }
-      opt
-    })
-  }
-}
-
-impl<M, U, S, P> FusedStream for ProgressStream<M, U, S, P>
-where
-  M: Stream<Item = U>,
-  U: Unit,
-  S: Sink,
-  P: Clone + Serialize + for<'de> Deserialize<'de>,
-{
-  fn is_terminated(&self) -> bool {
-    self.handle.read().unwrap().status().is_terminated()
+    let next = p.stream.poll_next(cx);
+    if let Poll::Ready(Some(item)) = &next {
+      p.handle
+        .write()
+        .unwrap()
+        .report_progress(cx, item.unit_size());
+    }
+    next
   }
 }

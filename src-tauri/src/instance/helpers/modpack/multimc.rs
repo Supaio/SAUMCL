@@ -101,21 +101,16 @@ impl ModpackManifest for MultiMcManifest {
     Ok(manifest)
   }
 
-  async fn get_meta_info(&self, app: &AppHandle) -> SJMCLResult<ModpackMetaInfo> {
+  fn get_meta_info(&self) -> SJMCLResult<ModpackMetaInfo> {
     let client_version = self.get_client_version()?;
-    let mod_loader = if let Ok((loader_type, version)) = self.get_mod_loader_type_version() {
-      Some(
-        ModLoader {
-          loader_type,
-          version,
-          ..Default::default()
-        }
-        .with_branch(app, client_version.clone())
-        .await?,
-      )
-    } else {
-      None
-    };
+    let mod_loader = self
+      .get_mod_loader_type_version()
+      .ok()
+      .map(|(loader_type, version)| ModLoader {
+        loader_type,
+        version,
+        ..Default::default()
+      });
     Ok(ModpackMetaInfo {
       name: self.cfg.get("name").cloned().unwrap_or_default(),
       version: None,

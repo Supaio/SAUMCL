@@ -719,7 +719,8 @@ export const TaskContextProvider: React.FC<{ children: React.ReactNode }> = ({
                     onOKCallback: () => {
                       ConfigService.installLauncherUpdate(
                         group.taskDescs[0].payload.filename || "",
-                        true
+                        true,
+                        params.param2
                       ).then((response) => {
                         if (response.status !== "success") {
                           toast({
@@ -733,7 +734,8 @@ export const TaskContextProvider: React.FC<{ children: React.ReactNode }> = ({
                     onCancelCallback: () => {
                       ConfigService.installLauncherUpdate(
                         group.taskDescs[0].payload.filename || "",
-                        false
+                        false,
+                        params.param2
                       ).then((response) => {
                         if (response.status !== "success") {
                           toast({

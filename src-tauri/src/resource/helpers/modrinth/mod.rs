@@ -251,5 +251,6 @@ pub async fn fetch_latest_mod_download_param_modrinth(
     dest: dest_path,
     filename: Some(filename),
     sha1: Some(latest_file.sha1.clone()),
+    sha256: None,
   }))
 }

@@ -172,7 +172,34 @@ export default function CampusHostingPreview({ draft, busy, setBusy }: Props) {
               ))}
             </VStack>
           </Box>
-          {report.externalFiles > 0 && (
+          {report.installation && (
+            <VStack
+              align="stretch"
+              spacing={1}
+              fontSize="xs"
+              className="secondary-text"
+            >
+              <Text>
+                {t(
+                  report.files.some((file) => file.pack)
+                    ? "CampusPack.hosting.assembled"
+                    : "CampusPack.hosting.additionsOnly",
+                  {
+                    bundled: report.installation.bundledFiles,
+                    added: report.installation.addedMods,
+                  }
+                )}
+              </Text>
+              {report.installation.pendingFiles > 0 && (
+                <Text>
+                  {t("CampusPack.hosting.pendingFiles", {
+                    total: report.installation.pendingFiles,
+                  })}
+                </Text>
+              )}
+            </VStack>
+          )}
+          {!report.installation && report.externalFiles > 0 && (
             <Text fontSize="xs" className="secondary-text">
               {t("CampusPack.hosting.external", {
                 total: report.externalFiles,

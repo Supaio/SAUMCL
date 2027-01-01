@@ -117,6 +117,7 @@ pub async fn get_invalid_library_files(
         dest: file_path,
         filename: None,
         sha1: (!artifact.sha1.is_empty()).then_some(artifact.sha1),
+        sha256: None,
       })))
     }
   });
@@ -204,6 +205,7 @@ pub async fn get_invalid_windows_mesa_loader_file(
     dest: file_path,
     filename: None,
     sha1: Some(artifact.sha1),
+    sha256: None,
   })])
 }
 
@@ -529,6 +531,7 @@ pub async fn get_invalid_assets(
           dest,
           filename: None,
           sha1: Some(item.hash.clone()),
+          sha256: None,
         })))
       }
     }

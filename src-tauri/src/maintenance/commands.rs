@@ -11,23 +11,22 @@ use crate::APP_DATA_DIR;
 use crate::account::helpers::microsoft::oauth::{fetch_minecraft_profile, get_access_token};
 use crate::account::helpers::misc::get_selected_player_info;
 use crate::account::models::{PlayerInfo, PlayerType};
-use crate::discover::helpers::mc_news::{MC_NEWS_ENDPOINT, fetch_mc_news_page};
 use crate::instance::campus::{campus_cache, download_pack};
 use crate::instance::helpers::campus_plan::{archive_mods, hash_archive, validate_archive};
 use crate::instance::helpers::modpack::curseforge::{CurseForgeManifest, safe_component};
 use crate::instance::helpers::mods::common::get_mod_info_from_jar;
 use crate::maintenance::auth::{MaintainerIdentity, MaintenanceError, TrustedKey};
-use crate::maintenance::community::{CommunityDraft, CommunityFeed};
+use crate::maintenance::community::{CommunityDraft, CommunityFeed, PublishedRewards};
 use crate::maintenance::gitlab::read_file;
 use crate::maintenance::hosting::{self, HostingReport, PreviewStep};
 use crate::maintenance::preflight::{self, CheckProgress, CheckReport};
 use crate::maintenance::publish::{
-  CampusPublishStatus, PUBLISHER, PublishError, PublishedDraft, PublisherKey, PublisherStatus,
+  PUBLISHER, PublishError, PublishStatus, PublishedDraft, PublisherKey, PublisherStatus, send,
 };
 use crate::maintenance::storage::{CampusDraft, CampusMod, MaintenanceStatus, MaintenanceStore};
 use crate::resource::helpers::curseforge::pack_version;
 use crate::utils::fs::validate_sha1;
-use crate::utils::web::{sjmcl_client_builder, with_retry};
+use crate::utils::web::sjmcl_client_builder;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,6 +82,7 @@ pub async fn inspect_campus_modpack(
     sha256,
     expected_sha1,
     project_id.zip(file_id),
+    !temporary,
   )
   .await;
   if result.is_ok() && path != cached {
@@ -107,6 +107,7 @@ async fn inspect_archive(
   sha256: String,
   expected_sha1: Option<String>,
   release: Option<(u64, u64)>,
+  local: bool,
 ) -> Result<CampusPackInfo, String> {
   let source = path.clone();
   let (mut included_mods, required) = tauri::async_runtime::spawn_blocking(move || {
@@ -151,10 +152,16 @@ async fn inspect_archive(
   included_mods.sort_by_cached_key(|name| name.to_lowercase());
   included_mods.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
   let file = std::fs::File::open(path).map_err(|_| "PACK_READ_FAILED")?;
-  let metadata =
-    crate::instance::helpers::modpack::import::ModpackMetaInfo::from_archive(app, &file)
-      .await
-      .map_err(|_| "PACK_FORMAT_UNSUPPORTED")?;
+  let metadata = if local {
+    tauri::async_runtime::spawn_blocking(move || {
+      crate::instance::helpers::modpack::import::ModpackMetaInfo::inspect_archive(&file)
+    })
+    .await
+    .map_err(|_| "PACK_READ_FAILED")?
+  } else {
+    crate::instance::helpers::modpack::import::ModpackMetaInfo::from_archive(app, &file).await
+  }
+  .map_err(|_| "PACK_FORMAT_UNSUPPORTED")?;
   Ok(CampusPackInfo {
     sha256,
     metadata,
@@ -353,7 +360,14 @@ pub async fn preview_campus_hosting(
   let cache = campus_cache(&app).await?;
   tauri::async_runtime::spawn_blocking(move || {
     let free = hosting::available_space(&cache)?;
-    hosting::simulate(&cache, account, draft, step, free)
+    hosting::simulate(
+      &cache,
+      account,
+      draft,
+      step,
+      free,
+      crate::maintenance::rehearsal::assemble_client,
+    )
   })
   .await
   .map_err(|_| "PACK_READ_FAILED")?
@@ -403,6 +417,21 @@ pub async fn retrieve_published_campus_draft(
 }
 
 #[tauri::command]
+pub async fn retrieve_previous_campus_draft(
+  app: AppHandle,
+) -> Result<Option<PublishedDraft>, PublishError> {
+  account_store(&app, false)
+    .await
+    .map_err(|_| PublishError::Unauthorized)?;
+  crate::maintenance::gitlab::read_previous_file(
+    &publishing_client(&app)?,
+    &PUBLISHER.history()?,
+    &PUBLISHER.target()?,
+  )
+  .await
+}
+
+#[tauri::command]
 pub async fn check_campus_draft(
   app: AppHandle,
   draft: CampusDraft,
@@ -429,7 +458,7 @@ pub async fn publish_campus_draft(
   draft: CampusDraft,
   revision: String,
   publisher_id: String,
-) -> Result<CampusPublishStatus, PublishError> {
+) -> Result<PublishStatus, PublishError> {
   let (account, key) = publisher_key(&app).await?;
   preflight::authorize_publish(account, &revision, &draft)?;
   key
@@ -475,6 +504,55 @@ pub async fn save_community_draft(
 }
 
 #[tauri::command]
+pub async fn retrieve_published_rewards(app: AppHandle) -> Result<PublishedRewards, PublishError> {
+  account_store(&app, false)
+    .await
+    .map_err(|_| PublishError::Unauthorized)?;
+  send(publishing_client(&app)?.get(PUBLISHER.community_relay()?))
+    .await?
+    .json()
+    .await
+    .map_err(|_| PublishError::Unavailable)
+}
+
+#[tauri::command]
+pub async fn publish_community_reward(
+  app: AppHandle,
+  id: String,
+  revision: String,
+  withdraw: bool,
+) -> Result<PublishStatus, PublishError> {
+  let (account, key) = publisher_key(&app).await?;
+  let store = store(&app).map_err(|_| PublishError::Unauthorized)?;
+  if store.account_uuid != Some(account) {
+    return Err(PublishError::Unauthorized);
+  }
+  if id.is_empty() || id.len() > 128 {
+    return Err(PublishError::InvalidDraft);
+  }
+  let draft = if withdraw {
+    serde_json::json!({ "id": id, "offer": null })
+  } else {
+    let saved = store
+      .load_community()
+      .map_err(|_| PublishError::InvalidDraft)?;
+    let offer = saved
+      .approved_reward(&id)
+      .ok_or(PublishError::InvalidDraft)?;
+    serde_json::json!({ "id": id, "offer": offer })
+  };
+  key
+    .submit(
+      &publishing_client(&app)?,
+      PUBLISHER.community_relay()?,
+      "saumcl-community-publish-v1",
+      &revision,
+      &draft,
+    )
+    .await
+}
+
+#[tauri::command]
 pub async fn export_community_feed(
   app: AppHandle,
   draft: CommunityDraft,
@@ -505,35 +583,4 @@ pub async fn retrieve_community_preview(
     verify_microsoft_account(&app, uuid).await?;
   }
   Ok(preview)
-}
-
-#[tauri::command]
-pub async fn collect_reward_candidates(app: AppHandle) -> Result<CommunityDraft, MaintenanceError> {
-  let store = account_store(&app, false).await?;
-  store.require_authorization()?;
-  let client = with_retry(app.state::<reqwest::Client>().inner().clone());
-  let mut cursor = None;
-  let mut articles = Vec::new();
-  // Bound each scan to the latest 60 official articles. No third-party news sources.
-  for _ in 0..5 {
-    let (_, page) = fetch_mc_news_page(&client, MC_NEWS_ENDPOINT, cursor)
-      .await
-      .ok_or(MaintenanceError::CollectionFailed)?;
-    articles.extend(
-      page
-        .posts
-        .into_iter()
-        .map(|post| (post.title, post.abstracts, post.link)),
-    );
-    cursor = page.next;
-    if cursor.is_none() {
-      break;
-    }
-  }
-  // Recheck authorization and the active account before writing the inbox.
-  let current = account_store(&app, false).await?;
-  if current.account_uuid != store.account_uuid {
-    return Err(MaintenanceError::Unauthorized);
-  }
-  current.merge_reward_candidates(articles)
 }

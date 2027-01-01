@@ -44,7 +44,7 @@ import {
 } from "@/utils/home-servers";
 
 type Review = PublishedCampusDraft & {
-  action: "publish" | "load";
+  action: "publish" | "load" | "previous";
   sections: CampusSection[];
   selected: CampusSection[];
 };
@@ -186,7 +186,14 @@ const CampusPublisher = ({
     if (!target || busy || !publisherId) return;
     setBusy(true);
     try {
-      const current = await MaintenanceService.retrievePublishedDraft();
+      const current =
+        action === "previous"
+          ? await MaintenanceService.retrievePreviousDraft()
+          : await MaintenanceService.retrievePublishedDraft();
+      if (!current) {
+        toast({ title: label("noPrevious"), status: "info" });
+        return;
+      }
       const sections = campusChanges(current.profile, draft);
       const available = sections.filter(
         (section) => section !== "pack" || !hasLocalFiles(draft)
@@ -194,7 +201,11 @@ const CampusPublisher = ({
       // A stale draft can differ from the live server in several sections.
       // Require an explicit choice before publishing any of them together.
       const selected =
-        action === "load" ? sections : available.length === 1 ? available : [];
+        action !== "publish"
+          ? sections
+          : available.length === 1
+            ? available
+            : [];
       setReview({ ...current, action, sections, selected });
     } catch (error) {
       handleFailure(error, action === "publish");
@@ -205,7 +216,7 @@ const CampusPublisher = ({
 
   const handleConfirm = async () => {
     if (!review || busy) return;
-    if (review.action === "load") {
+    if (review.action !== "publish") {
       onLoad(review.profile);
       setReview(undefined);
       return;
@@ -392,15 +403,25 @@ const CampusPublisher = ({
           </HStack>
           <HStack flexWrap="wrap">
             {target && (
-              <Button
-                id="campus-read-published"
-                size="sm"
-                variant="ghost"
-                isDisabled={busy}
-                onClick={() => void handleReview("load")}
-              >
-                {label("load")}
-              </Button>
+              <>
+                <Button
+                  id="campus-read-published"
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={busy}
+                  onClick={() => void handleReview("load")}
+                >
+                  {label("load")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={busy}
+                  onClick={() => void handleReview("previous")}
+                >
+                  {label("previous")}
+                </Button>
+              </>
             )}
             <Button
               size="sm"
@@ -434,7 +455,9 @@ const CampusPublisher = ({
         >
           <ModalOverlay />
           <ModalContent data-campus-review={review.action} maxH="90vh">
-            <ModalHeader>{label(publishing ? "review" : "load")}</ModalHeader>
+            <ModalHeader>
+              {label(publishing ? "review" : review.action)}
+            </ModalHeader>
             <ModalCloseButton isDisabled={busy} />
             <ModalBody>
               <VStack align="stretch" fontSize="sm" spacing={3}>
@@ -480,7 +503,13 @@ const CampusPublisher = ({
                   </VStack>
                 )}
                 {!review.sections.length && (
-                  <Text>{label("status.unchanged")}</Text>
+                  <Text>
+                    {label(
+                      review.action === "previous"
+                        ? "previousMatches"
+                        : "status.unchanged"
+                    )}
+                  </Text>
                 )}
                 {fields.length > 0 && (
                   <Text>
@@ -502,7 +531,13 @@ const CampusPublisher = ({
                     gap={2}
                     overflowWrap="anywhere"
                   >
-                    <Text fontWeight="semibold">{label("online")}</Text>
+                    <Text fontWeight="semibold">
+                      {label(
+                        review.action === "previous"
+                          ? "previousRevision"
+                          : "online"
+                      )}
+                    </Text>
                     <Text fontWeight="semibold">{label("local")}</Text>
                     {fields.map((field) => (
                       <Box display="contents" key={field}>

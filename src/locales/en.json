@@ -490,7 +490,7 @@
       "unpublished": "Unpublished",
       "check": "Check files",
       "upload": "Simulate hosting",
-      "download": "Test pre-download",
+      "download": "Rehearse installation",
       "restage": "Stage files again",
       "retry": "Retry",
       "repeat": "Check again",
@@ -498,15 +498,18 @@
       "configId": "Test configuration",
       "reused": "Reused",
       "external": "Local files only. Skipped {{total}} online resources.",
+      "assembled": "Unpacked {{bundled}} bundled files and added {{added}} local mods.",
+      "additionsOnly": "Added {{added}} local mods.",
+      "pendingFiles": "{{total}} files still need to be fetched online.",
       "running": {
         "check": "Checking",
         "upload": "Staging files",
-        "download": "Verifying copies"
+        "download": "Unpacking and checking files"
       },
       "done": {
         "check": "Files and available space checked",
         "upload": "Local test configuration created",
-        "download": "Pre-downloaded copies verified"
+        "download": "Local installation rehearsal passed"
       }
     },
     "sources": {
@@ -2128,14 +2131,14 @@
     }
   },
   "MaintenanceCommunity": {
+    "archive": "Archive activity",
+    "archives": "Archived ({{count}})",
+    "archived": "Activity archived",
+    "restore": "Restore",
+    "restored": "Activity restored",
     "title": "Reward review and community links",
     "rewardsTab": "Reward inbox",
-    "collectHint": "Checks official news every 6 hours while open. Review new offers before publishing.",
-    "collect": "Collect official news",
-    "saveBeforeCollect": "Save changes before collecting again",
     "addReward": "Add manually",
-    "lastCollected": "Last collected: {{date}}",
-    "never": "Not yet",
     "inboxEmpty": "No offers to review",
     "chooseReward": "Select a candidate",
     "untitled": "Untitled",
@@ -2146,20 +2149,32 @@
     "dateHint": "Enter a date (YYYY-MM-DD) or a time with its time zone. Set separate claim and redemption deadlines.",
     "status": {
       "pending": "Pending review",
+      "reviewed": "Reviewed",
       "approved": "Approved · unpublished",
+      "published": "Published",
+      "publishedChanged": "Published · draft differs",
       "rejected": "Dismissed"
     },
     "approve": "Approve and save",
     "reject": "Dismiss and save",
     "saved": "Draft saved",
-    "approvedSaved": "Approved; not published yet",
+    "publish": "Publish to players",
+    "publishConfirm": "Publish “{{title}}” to players?",
+    "withdraw": "Withdraw reward",
+    "withdrawConfirm": "“{{title}}” will be removed after players refresh.",
+    "published": "Published. Players will see it after refreshing.",
+    "withdrawn": "Reward withdrawn",
+    "unchanged": "The public reward is up to date",
+    "publishFailed": "Could not update the reward",
+    "invalidPublication": "Check the reward and public list, then try again.",
+    "refreshPublished": "Refresh publication status",
+    "onlineUnavailable": "Could not read publication status. Try again or contact Supaio.",
     "rejectedSaved": "Candidate dismissed",
     "previewApplied": "Community preview enabled",
     "previewCleared": "Public list restored",
     "exported": "Public list exported",
     "clearPreview": "Exit community preview",
     "export": "Export public list",
-    "exportHint": "Only approved offers and enabled links are exported. Exporting doesn’t publish them.",
     "linksHint": "Start university names with their initials for sorting. QQ groups only need a group number.",
     "addLink": "Add link",
     "linkKind": "Card type",
@@ -2192,6 +2207,10 @@
     "save": "Save draft",
     "saveAndPreview": "Save and preview",
     "publishing": {
+      "previous": "Previous version",
+      "previousRevision": "Previous configuration",
+      "noPrevious": "No previous campus configuration",
+      "previousMatches": "The previous configuration matches this draft",
       "title": "Publish to players",
       "channel": "Campus publishing",
       "project": "CLMC · Public configuration",
@@ -2283,7 +2302,6 @@
       "INVALID_DRAFT": "Check text lengths and addresses. Remove spaces from the server address. Use an HTTP or HTTPS download link without login details.",
       "STORAGE_FAILED": "Could not read or write the file. Check the selected path and permissions.",
       "unknown": "The operation could not be completed. Please retry.",
-      "COLLECTION_FAILED": "Official news could not be collected. The saved review inbox has been kept; try again later.",
       "PACK_VERSION_REQUIRED": "A maintainer has not set the modpack version.",
       "PACK_DOWNLOAD_FAILED": "Modpack download failed. Check your network, download proxy and the download URL, then retry.",
       "PACK_WRITE_FAILED": "Cannot save the modpack. Check disk space and write permissions.",
@@ -2301,10 +2319,11 @@
       "INVALID_CAMPUS_CONFIG": "Invalid campus configuration. Please contact a maintainer.",
       "HOST_NOT_STAGED": "Test configuration missing or changed. Stage the files again.",
       "HOST_SPACE_UNKNOWN": "Could not check available space. Check the cache directory.",
-      "HOST_DISK_FULL": "Not enough cache space for hosted files and pre-downloaded copies.",
+      "HOST_DISK_FULL": "The cache drive needs more free space for this rehearsal.",
       "HOST_CAPACITY": "The batch exceeds the 8 GiB local test limit.",
       "HOST_CLEANUP_FAILED": "Could not clear the temporary verification folder. Close files in use and try again.",
-      "HOST_HASH_MISMATCH": "File checksum mismatch. Select the files or stage them again."
+      "HOST_HASH_MISMATCH": "File checksum mismatch. Select the files or stage them again.",
+      "HOST_ASSEMBLY_FAILED": "Could not unpack the pack. Check the archive or export it again."
     },
     "applyPreview": "Preview draft",
     "previewApplied": "Draft saved and preview updated",
@@ -2743,7 +2762,49 @@
             "FETCH_ERROR": "Failed to fetch the meta server",
             "INVALID_CODE": "Check the sync code and try again.",
             "CODE_EXPIRED": "Sync code expired. Get a new code.",
-            "VERSION_MISMATCH": "Launcher version mismatch"
+            "VERSION_MISMATCH": "Launcher version mismatch",
+            "INVALID_IMPORT_SETTINGS": "This file or sync code contains no importable settings."
+          }
+        }
+      },
+      "exportLauncherConfigFile": {
+        "success": "Settings file saved",
+        "error": {
+          "title": "Could not save settings file"
+        }
+      },
+      "readLauncherConfigFile": {
+        "error": {
+          "title": "Could not read settings file",
+          "description": {
+            "INVALID_IMPORT_SETTINGS": "This file or sync code contains no importable settings."
+          }
+        }
+      },
+      "applyLauncherConfigImport": {
+        "success": "Settings applied",
+        "error": {
+          "title": "Could not apply settings",
+          "description": {
+            "INVALID_IMPORT_SETTINGS": "This file or sync code contains no importable settings."
+          }
+        }
+      },
+      "downloadLauncherUpdate": {
+        "error": {
+          "title": "Could not download update",
+          "description": {
+            "UPDATE_CHECKSUM_UNAVAILABLE": "The update checksum could not be retrieved. Try again later.",
+            "UPDATE_CHECKSUM_MISMATCH": "The update failed verification. Download it again."
+          }
+        }
+      },
+      "installLauncherUpdate": {
+        "error": {
+          "title": "Could not install update",
+          "description": {
+            "UPDATE_CHECKSUM_UNAVAILABLE": "The update checksum could not be retrieved. Try again later.",
+            "UPDATE_CHECKSUM_MISMATCH": "The update failed verification. Download it again."
           }
         }
       },
@@ -3629,7 +3690,10 @@
       "token": "Sync code"
     },
     "helper": "Enter this code on your other device. Keep it private.",
-    "countdown": "{{seconds}} seconds until refresh"
+    "cloudNotice": "Generating a code uploads language and appearance preferences to the SJMCL sync service.",
+    "generateCode": "Generate sync code",
+    "saveFile": "Save as JSON",
+    "fileError": "Could not save settings file"
   },
   "SyncConfigImportModal": {
     "header": {
@@ -3638,7 +3702,14 @@
     "label": {
       "token": "Sync code"
     },
-    "helper": "Enter the sync code from your other device."
+    "helper": "Enter the sync code from your other device.",
+    "overwrite": "Applying this import will overwrite the settings listed below.",
+    "appearance": "Appearance preferences",
+    "general": "Language and general preferences",
+    "apply": "Apply settings",
+    "previewCode": "Preview synced settings",
+    "openFile": "Open JSON file",
+    "readError": "Could not read settings file"
   },
   "Tauri": {
     "windowTitle": {

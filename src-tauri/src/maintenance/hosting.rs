@@ -41,6 +41,16 @@ pub struct HostingReport {
   pub bytes: u64,
   pub external_files: usize,
   pub config_id: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub installation: Option<InstallationReport>,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallationReport {
+  pub bundled_files: usize,
+  pub added_mods: usize,
+  pub pending_files: usize,
 }
 
 // The envelope is deliberately incompatible with the public campus profile.
@@ -212,6 +222,7 @@ pub fn simulate(
   draft: CampusDraft,
   step: PreviewStep,
   free: u64,
+  assemble: impl FnOnce(&CampusDraft, &Path, u64) -> Result<InstallationReport, String>,
 ) -> Result<HostingReport, String> {
   draft.validate().map_err(|_| "INVALID_CAMPUS_CONFIG")?;
   if !draft.contains_local_files() || !draft.has_pack() {
@@ -267,12 +278,19 @@ pub fn simulate(
       return Err("HOST_CAPACITY".into());
     }
   }
-  if step == PreviewStep::Download {
+  let installation = if step == PreviewStep::Download {
     if free < bytes + RESERVE {
       return Err("HOST_DISK_FULL".into());
     }
     create_dir(&player)?;
-    verify_player(&player, &objects, &profile, &files, &config_id)?;
+    Some(verify_player(
+      &player,
+      &objects,
+      &profile,
+      &files,
+      &config_id,
+      |profile, attempt| assemble(profile, attempt, free - bytes - RESERVE),
+    )?)
   } else {
     // Finish every check before creating the first hosted object.
     let mut required = bytes + RESERVE;
@@ -294,13 +312,15 @@ pub fn simulate(
       // Failed attempts can reuse complete objects, never a half-written manifest.
       write_atomic(&manifest, json.as_slice(), None)?;
     }
-  }
+    None
+  };
   Ok(HostingReport {
     step,
     files,
     bytes,
     external_files,
     config_id,
+    installation,
   })
 }
 
@@ -310,7 +330,8 @@ fn verify_player(
   profile: &CampusDraft,
   files: &[PreviewFile],
   config_id: &str,
-) -> Result<(), String> {
+  assemble: impl FnOnce(&CampusDraft, &Path) -> Result<InstallationReport, String>,
+) -> Result<InstallationReport, String> {
   let attempt: PathBuf = player.join(format!("SAUMCL-CLMC-{}", Uuid::new_v4().simple()));
   fs::create_dir(&attempt).map_err(|_| "PACK_WRITE_FAILED")?;
   if fs::write(attempt.join(PENDING_FILE), "Local verification").is_err() {
@@ -330,18 +351,23 @@ fn verify_player(
       let input = File::open(source).map_err(|_| "LOCAL_FILE_MISSING")?;
       write_atomic(&target, input, Some(item))?;
     }
-    Ok::<_, String>(())
+    assemble(profile, &attempt)
   })();
   // The test never creates a launchable instance. Discard the isolated copy on both paths.
   if !clean_incomplete(player, &attempt) {
     return Err("HOST_CLEANUP_FAILED".into());
   }
-  result?;
-  let receipt =
-    serde_json::json!({"configId":config_id, "clientKey":client_key(profile), "published":false});
+  let installation = result?;
+  let receipt = serde_json::json!({
+    "configId": config_id,
+    "clientKey": client_key(profile),
+    "published": false,
+    "installation": installation
+  });
   write_atomic(
     &player.join("last-verified.json"),
     receipt.to_string().as_bytes(),
     None,
-  )
+  )?;
+  Ok(installation)
 }

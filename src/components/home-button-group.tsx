@@ -201,6 +201,10 @@ const HomeButtonGroup = () => {
                 openSharedModal("launch", {
                   instanceId: selectedInstance.id,
                 });
+              } else {
+                void router.push(
+                  hasInstances ? "/instances/list" : "/instances/add-import"
+                );
               }
             }}
           >

@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -80,6 +80,13 @@ pub struct CommunityFeed {
   pub schema_version: u32,
   pub rewards: Vec<RewardOffer>,
   pub links: Vec<CommunityLink>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PublishedRewards {
+  pub revision: String,
+  pub rewards: Vec<RewardOffer>,
 }
 
 fn web_url(value: &str) -> bool {
@@ -183,6 +190,14 @@ impl RewardOffer {
 }
 
 impl CommunityDraft {
+  pub(super) fn approved_reward(&self, id: &str) -> Option<&RewardOffer> {
+    self
+      .rewards
+      .iter()
+      .find(|reward| reward.offer.id == id && reward.status == "approved")
+      .map(|reward| &reward.offer)
+  }
+
   fn validate(&self) -> Result<(), MaintenanceError> {
     let mut ids = HashSet::new();
     if self.schema_version != 1
@@ -237,40 +252,6 @@ impl CommunityDraft {
       links: self.links.iter().filter(|l| l.enabled).cloned().collect(),
     }
   }
-}
-
-pub fn reward_candidate(title: &str, description: &str) -> bool {
-  let text = format!("{title} {description}").to_lowercase();
-  text.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
-    [
-      "cape",
-      "capes",
-      "free",
-      "reward",
-      "rewards",
-      "giveaway",
-      "redeem",
-      "claim",
-      "promotion",
-      "promos",
-    ]
-    .contains(&word)
-  }) || [
-    "community challenge",
-    "披风",
-    "披風",
-    "斗篷",
-    "免费",
-    "免費",
-    "奖励",
-    "獎勵",
-    "赠送",
-    "贈送",
-    "兑换",
-    "兌換",
-  ]
-  .iter()
-  .any(|word| text.contains(word))
 }
 
 impl MaintenanceStore {
@@ -345,51 +326,6 @@ impl MaintenanceStore {
       Err(_) => Err(MaintenanceError::StorageFailed),
     }
   }
-
-  // Repeated scans never replace a human decision or edited eligibility/deadlines.
-  pub fn merge_reward_candidates(
-    &self,
-    articles: Vec<(String, String, String)>,
-  ) -> Result<CommunityDraft, MaintenanceError> {
-    let mut draft = self.load_community()?;
-    let mut seen: HashSet<String> = draft
-      .rewards
-      .iter()
-      .filter_map(|r| official_article(&r.offer.source_url))
-      .collect();
-    for (title, description, link) in articles {
-      let Some(source_url) = official_article(&link) else {
-        continue;
-      };
-      if draft.rewards.len() >= 200
-        || !reward_candidate(&title, &description)
-        || !seen.insert(source_url.clone())
-      {
-        continue;
-      }
-      draft.rewards.push(RewardDraft {
-        offer: RewardOffer {
-          id: uuid::Uuid::new_v4().to_string(),
-          title: title.chars().take(200).collect(),
-          description: description.chars().take(4000).collect(),
-          kind: "other".to_string(),
-          edition: "unknown".to_string(),
-          claim_url: source_url.clone(),
-          source_url,
-          starts_at: None,
-          earn_until: None,
-          redeem_until: None,
-          requires_code: false,
-          no_end_date: false,
-        },
-        status: "pending".to_string(),
-        reviewed_at: None,
-      });
-    }
-    draft.last_collected_at = Some(Utc::now().to_rfc3339());
-    self.save_community(&draft)?;
-    Ok(draft)
-  }
 }
 
 #[cfg(test)]
@@ -398,9 +334,33 @@ mod tests {
     MaintenanceError,
     tests::{account_uuid, trusted_keys, valid_key},
   };
-  use crate::maintenance::community::{CommunityFeed, CommunityLink, reward_candidate};
+  use crate::maintenance::community::{
+    CommunityDraft, CommunityFeed, CommunityLink, RewardDraft, RewardOffer,
+  };
   use crate::maintenance::storage::MaintenanceStore;
   use std::fs;
+
+  fn manual_reward() -> RewardDraft {
+    let article = "https://www.minecraft.net/en-us/article/test-cape";
+    RewardDraft {
+      offer: RewardOffer {
+        id: "test-cape".into(),
+        title: "A free cape".into(),
+        description: "Review the requirements".into(),
+        kind: "cape".into(),
+        edition: "unknown".into(),
+        source_url: article.into(),
+        claim_url: article.into(),
+        starts_at: None,
+        earn_until: None,
+        redeem_until: None,
+        requires_code: false,
+        no_end_date: false,
+      },
+      status: "pending".into(),
+      reviewed_at: None,
+    }
+  }
 
   #[test]
   fn inbox_requires_key_and_only_approved_content_is_exported() {
@@ -415,25 +375,9 @@ mod tests {
       Err(MaintenanceError::Unauthorized)
     ));
     store.activate(&valid_key()).unwrap();
-    let articles = vec![
-      (
-        "A free cape".into(),
-        "Review the requirements".into(),
-        "https://www.minecraft.net/zh-hans/article/test-cape?ref=news".into(),
-      ),
-      (
-        "A fake giveaway".into(),
-        "".into(),
-        "https://www.minecraft.net.example.invalid/en-us/article/fake".into(),
-      ),
-      (
-        "A snapshot".into(),
-        "Bug fixes".into(),
-        "https://www.minecraft.net/en-us/article/snapshot".into(),
-      ),
-    ];
-    let mut draft = store.merge_reward_candidates(articles.clone()).unwrap();
-    assert_eq!(draft.rewards.len(), 1);
+    let mut draft = store.load_community().unwrap();
+    draft.rewards.push(manual_reward());
+    store.save_community(&draft).unwrap();
     let export = directory.join("community.json");
     store.export_community(&draft, &export).unwrap();
     let feed: CommunityFeed = serde_json::from_str(&fs::read_to_string(&export).unwrap()).unwrap();
@@ -444,9 +388,9 @@ mod tests {
     draft.rewards[0].offer.edition = "both".into();
     draft.rewards[0].offer.earn_until = Some("2026-12-31".into());
     store.save_community(&draft).unwrap();
-    let rescanned = store.merge_reward_candidates(articles).unwrap();
-    assert_eq!(rescanned.rewards.len(), 1);
-    assert_eq!(rescanned.rewards[0].status, "approved");
+    let saved = store.load_community().unwrap();
+    assert_eq!(saved.rewards.len(), 1);
+    assert_eq!(saved.rewards[0].status, "approved");
     draft.links.clear();
     draft.links.push(CommunityLink {
       id: "group".into(),
@@ -491,21 +435,9 @@ mod tests {
 
   #[test]
   fn approval_rejects_incomplete_dates_and_unsafe_links() {
-    assert!(
-      crate::maintenance::community::CommunityDraft::default()
-        .validate()
-        .is_ok()
-    );
-    let directory = std::env::temp_dir().join(format!("saumcl-review-{}", uuid::Uuid::new_v4()));
-    let store = MaintenanceStore::new(directory.clone(), trusted_keys(), Some(account_uuid()));
-    store.activate(&valid_key()).unwrap();
-    let mut draft = store
-      .merge_reward_candidates(vec![(
-        "Free cape".into(),
-        "Rules".into(),
-        "https://www.minecraft.net/en-us/article/cape".into(),
-      )])
-      .unwrap();
+    let mut draft = CommunityDraft::default();
+    assert!(draft.validate().is_ok());
+    draft.rewards.push(manual_reward());
     let reward = &mut draft.rewards[0];
     reward.status = "approved".into();
     reward.reviewed_at = Some(chrono::Utc::now().to_rfc3339());
@@ -524,8 +456,5 @@ mod tests {
     draft.rewards[0].offer.redeem_until = Some("2026-11-30".into());
     draft.rewards[0].offer.requires_code = true;
     assert!(draft.validate().is_err());
-    assert!(!reward_candidate("Escape the cave", "Adventure map"));
-    assert!(reward_candidate("社区挑战", "领取免费皮肤"));
-    fs::remove_dir_all(directory).unwrap();
   }
 }

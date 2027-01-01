@@ -58,6 +58,17 @@ pub struct ModrinthManifest {
   pub dependencies: HashMap<String, String>,
 }
 
+impl ModrinthManifest {
+  pub(crate) fn client_files(&self) -> impl Iterator<Item = &ModrinthFile> {
+    self.files.iter().filter(|file| {
+      file
+        .env
+        .as_ref()
+        .is_none_or(|env| env.client != "unsupported")
+    })
+  }
+}
+
 #[async_trait]
 impl ModpackManifest for ModrinthManifest {
   fn from_archive(file: &File) -> SJMCLResult<Self> {
@@ -71,21 +82,16 @@ impl ModpackManifest for ModrinthManifest {
     Ok(manifest)
   }
 
-  async fn get_meta_info(&self, app: &AppHandle) -> SJMCLResult<ModpackMetaInfo> {
+  fn get_meta_info(&self) -> SJMCLResult<ModpackMetaInfo> {
     let client_version = self.get_client_version()?;
-    let mod_loader = if let Ok((loader_type, version)) = self.get_mod_loader_type_version() {
-      Some(
-        ModLoader {
-          loader_type,
-          version,
-          ..Default::default()
-        }
-        .with_branch(app, client_version.clone())
-        .await?,
-      )
-    } else {
-      None
-    };
+    let mod_loader = self
+      .get_mod_loader_type_version()
+      .ok()
+      .map(|(loader_type, version)| ModLoader {
+        loader_type,
+        version,
+        ..Default::default()
+      });
     Ok(ModpackMetaInfo {
       name: self.name.clone(),
       version: Some(self.version_id.clone()),
@@ -127,14 +133,7 @@ impl ModpackManifest for ModrinthManifest {
     instance_path: &Path,
   ) -> SJMCLResult<Vec<PTaskParam>> {
     self
-      .files
-      .iter()
-      .filter(|file| {
-        file
-          .env
-          .as_ref()
-          .is_none_or(|env| env.client != "unsupported")
-      })
+      .client_files()
       .map(|file| {
         if !file.path.split('/').all(safe_component) {
           return Err(InstanceError::InvalidSourcePath.into());
@@ -146,6 +145,7 @@ impl ModpackManifest for ModrinthManifest {
         Ok(PTaskParam::Download(DownloadParam {
           src: url::Url::parse(download_url).map_err(|_| InstanceError::InvalidSourcePath)?,
           sha1: Some(file.hashes.sha1.clone()),
+          sha256: None,
           dest: instance_path.join(&file.path),
           filename: None,
         }))

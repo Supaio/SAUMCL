@@ -1,6 +1,6 @@
 use async_speed_limit::Limiter;
 use flume::{Receiver as FlumeReceiver, Sender as FlumeSender};
-use glob::glob;
+use glob::{Pattern, glob};
 use log::info;
 use sjmcl_types::error::SJMCLResult;
 use std::collections::HashMap;
@@ -68,7 +68,6 @@ impl TaskMonitor {
     }
   }
 
-  #[allow(clippy::manual_flatten)]
   pub async fn load_saved_tasks(&self) {
     let cache_dir = retrieve_launcher_config(self.app_handle.clone())
       .unwrap()
@@ -76,36 +75,34 @@ impl TaskMonitor {
       .cache
       .directory;
 
-    for entry in glob(&format!(
-      "{}/descriptors/task_*.json",
-      cache_dir.to_str().unwrap()
-    ))
-    .unwrap()
-    {
-      if let Ok(task) = entry {
-        match PTaskDesc::load(&task.clone()) {
-          Ok(desc) => {
-            let task_id = desc.task_id;
-            let task_group = desc.task_group.clone();
-            match desc.payload {
-              PTaskParam::Download(_) => {
-                let task = DownloadTask::from_descriptor(
-                  self.app_handle.clone(),
-                  desc,
-                  Duration::from_secs(1),
-                  false,
-                );
-                let (f, p_handle) = task
-                  .future(self.app_handle.clone(), self.download_rate_limiter.clone())
-                  .await
-                  .unwrap();
-                self.enqueue_task(task_id, task_group, f, p_handle).await;
-              }
-            }
-          }
-          Err(_) => {
-            info!("Failed to load task descriptor: {}", task.display());
-          }
+    let cache_dir = Pattern::escape(&cache_dir.to_string_lossy());
+    for pattern in ["task-*.json", "descriptors/task_*.json"] {
+      let Ok(entries) = glob(&format!("{cache_dir}/{pattern}")) else {
+        continue;
+      };
+      for task in entries.flatten() {
+        let Ok(desc) = PTaskDesc::load(&task) else {
+          info!("Failed to load task descriptor: {}", task.display());
+          continue;
+        };
+        let task_id = desc.task_id;
+        self.id_counter.fetch_max(
+          task_id.saturating_add(1),
+          std::sync::atomic::Ordering::SeqCst,
+        );
+        if !matches!(desc.status, PStatus::Waiting | PStatus::InProgress)
+          || self.phs.read().unwrap().contains_key(&task_id)
+        {
+          continue;
+        }
+        let task_group = desc.task_group.clone();
+        let task =
+          DownloadTask::from_descriptor(self.app_handle.clone(), desc, Duration::from_secs(1));
+        if let Ok((f, p_handle)) = task
+          .future(self.app_handle.clone(), self.download_rate_limiter.clone())
+          .await
+        {
+          self.enqueue_task(task_id, task_group, f, p_handle).await;
         }
       }
     }
@@ -159,11 +156,13 @@ impl TaskMonitor {
       let result = task.await;
       let mut p_handle = p_handle.write().unwrap();
 
-      if let Err(e) = result {
-        p_handle.mark_failed(e.0);
+      if let Err(error) = &result
+        && !p_handle.status().is_cancelled()
+      {
+        p_handle.mark_failed(error.0.clone());
       }
 
-      Ok(())
+      result
     });
 
     if let Some(ref task_group) = task_group {
@@ -216,10 +215,12 @@ impl TaskMonitor {
         }
         let result = future.f.await;
         let mut p_handle = future.h.write().unwrap();
-        if let Err(e) = result {
-          p_handle.mark_failed(e.0);
+        if let Err(error) = &result
+          && !p_handle.status().is_cancelled()
+        {
+          p_handle.mark_failed(error.0.clone());
         }
-        Ok(())
+        result
       });
       self
         .tx
@@ -358,19 +359,17 @@ impl TaskMonitor {
       let desc = handle.read().unwrap().desc.clone();
       let task_group = desc.task_group.clone();
       let task_state = desc.status.clone();
-      let j_handle = self.tasks.lock().unwrap().remove(&id).unwrap();
-      if !task_state.is_completed() {
+      let j_handle = self.tasks.lock().unwrap().remove(&id);
+      if !task_state.is_completed()
+        && let Some(j_handle) = j_handle
+      {
         handle.write().unwrap().mark_cancelled();
         j_handle.abort();
       }
       match desc.payload {
         PTaskParam::Download(_) => {
-          let task = DownloadTask::from_descriptor(
-            self.app_handle.clone(),
-            desc,
-            Duration::from_secs(1),
-            true,
-          );
+          let task =
+            DownloadTask::from_descriptor(self.app_handle.clone(), desc, Duration::from_secs(1));
           let (f, new_h) = task
             .future(self.app_handle.clone(), self.download_rate_limiter.clone())
             .await

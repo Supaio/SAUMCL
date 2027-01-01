@@ -41,6 +41,11 @@ export interface HostingPreviewReport {
   bytes: number;
   configId: string;
   externalFiles: number;
+  installation?: {
+    bundledFiles: number;
+    addedMods: number;
+    pendingFiles: number;
+  };
   files: {
     name: string;
     bytes: number;

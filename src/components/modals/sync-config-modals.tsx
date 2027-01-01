@@ -1,11 +1,9 @@
 import {
   Button,
-  Fade,
   FormControl,
   FormHelperText,
   FormLabel,
   HStack,
-  Heading,
   Modal,
   ModalBody,
   ModalCloseButton,
@@ -17,107 +15,119 @@ import {
   PinInput,
   PinInputField,
   Text,
+  VStack,
 } from "@chakra-ui/react";
-import { useCallback, useEffect, useState } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLauncherConfig } from "@/contexts/config";
 import { useToast } from "@/contexts/toast";
+import type { PortableLauncherSettings } from "@/models/config";
 import { ConfigService } from "@/services/config";
 import { copyText } from "@/utils/copy";
 
 interface SyncConfigModalProps extends Omit<ModalProps, "children"> {}
 
-export const SyncConfigExportModal: React.FC<SyncConfigModalProps> = ({
-  ...modalProps
-}) => {
+const settingsFilters = [{ name: "JSON", extensions: ["json"] }];
+
+export const SyncConfigExportModal = (modalProps: SyncConfigModalProps) => {
   const { t } = useTranslation();
   const toast = useToast();
   const { config } = useLauncherConfig();
-  const primaryColor = config.appearance.theme.primaryColor;
-
   const [token, setToken] = useState<string>();
-  const [countdown, setCountdown] = useState<number>(60);
-  const [fadeFlag, setFadeFlag] = useState<boolean>(true);
-  const handleCloseModal = useCallback(() => {
+  const [busy, setBusy] = useState<"cloud" | "file">();
+  const showError = (title: string, description?: string) =>
+    toast({ title, description, status: "error" });
+
+  const handleClose = () => {
     setToken(undefined);
-    setCountdown(60);
-    setFadeFlag(true);
     modalProps.onClose();
-  }, [modalProps]);
+  };
 
-  const handleExportLauncherConfig = useCallback(async () => {
-    setFadeFlag(false);
-    const response = await ConfigService.exportLauncherConfig();
-
-    if (response.status === "success") {
-      setToken(response.data);
-    } else {
-      toast({
-        title: response.message,
-        description: response.details,
-        status: "error",
-      });
+  const handleGenerateCode = async () => {
+    setBusy("cloud");
+    setToken(undefined);
+    try {
+      const response = await ConfigService.exportLauncherConfig();
+      if (response.status === "success") {
+        setToken(response.data);
+      } else {
+        showError(response.message, response.details);
+      }
+    } finally {
+      setBusy(undefined);
     }
-    setFadeFlag(true);
-  }, [toast]);
+  };
 
-  useEffect(() => {
-    if (modalProps.isOpen && token === undefined) {
-      handleExportLauncherConfig();
-    }
-  }, [handleExportLauncherConfig, modalProps.isOpen, token]);
-
-  useEffect(() => {
-    if (!modalProps.isOpen || token === undefined) return;
-
-    const interval = setInterval(() => {
-      setCountdown((prevCountdown) => {
-        if (prevCountdown <= 1) {
-          handleExportLauncherConfig();
-          return 60;
-        }
-        return prevCountdown - 1;
+  const handleSaveFile = async () => {
+    setBusy("file");
+    try {
+      const path = await save({
+        defaultPath: "SAUMCL-settings.json",
+        filters: settingsFilters,
       });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [handleExportLauncherConfig, modalProps.isOpen, token]);
+      if (!path) return;
+      const response = await ConfigService.exportLauncherConfigFile(path);
+      if (response.status === "success") {
+        toast({ title: response.message, status: "success" });
+      } else {
+        showError(response.message, response.details);
+      }
+    } catch {
+      showError(t("SyncConfigExportModal.fileError"));
+    } finally {
+      setBusy(undefined);
+    }
+  };
 
   return (
     <Modal
       size={{ base: "md", lg: "lg", xl: "xl" }}
       returnFocusOnClose={false}
       {...modalProps}
-      onClose={handleCloseModal}
+      onClose={handleClose}
+      closeOnEsc={!busy}
+      closeOnOverlayClick={!busy}
     >
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{t("SyncConfigExportModal.header.title")}</ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton isDisabled={!!busy} />
         <ModalBody>
-          <FormControl>
-            <FormLabel>{t("SyncConfigExportModal.label.token")}</FormLabel>
-            <HStack spacing={4} alignItems="center">
-              <Fade in={fadeFlag}>
-                <Heading
-                  size="lg"
-                  color={`${primaryColor}.500`}
-                  cursor="pointer"
-                  onClick={() => copyText(token || "", { toast })}
+          <VStack align="start" spacing={3}>
+            <Text>{t("SyncConfigExportModal.cloudNotice")}</Text>
+            {token && (
+              <FormControl>
+                <FormLabel>{t("SyncConfigExportModal.label.token")}</FormLabel>
+                <Button
+                  variant="outline"
+                  onClick={() => copyText(token, { toast })}
                 >
                   {token}
-                </Heading>
-              </Fade>
-              <Text size="sm" className="secondary-text">
-                {t("SyncConfigExportModal.countdown", { seconds: countdown })}
-              </Text>
-            </HStack>
-            <FormHelperText>{t("SyncConfigExportModal.helper")}</FormHelperText>
-          </FormControl>
+                </Button>
+                <FormHelperText>
+                  {t("SyncConfigExportModal.helper")}
+                </FormHelperText>
+              </FormControl>
+            )}
+          </VStack>
         </ModalBody>
-        <ModalFooter>
-          <Button colorScheme={primaryColor} onClick={handleCloseModal}>
-            {t("General.close")}
+        <ModalFooter gap={2}>
+          <Button
+            variant="outline"
+            onClick={handleGenerateCode}
+            isLoading={busy === "cloud"}
+            isDisabled={!!busy}
+          >
+            {t("SyncConfigExportModal.generateCode")}
+          </Button>
+          <Button
+            colorScheme={config.appearance.theme.primaryColor}
+            onClick={handleSaveFile}
+            isLoading={busy === "file"}
+            isDisabled={!!busy}
+          >
+            {t("SyncConfigExportModal.saveFile")}
           </Button>
         </ModalFooter>
       </ModalContent>
@@ -125,84 +135,146 @@ export const SyncConfigExportModal: React.FC<SyncConfigModalProps> = ({
   );
 };
 
-export const SyncConfigImportModal: React.FC<SyncConfigModalProps> = ({
-  ...modalProps
-}) => {
+export const SyncConfigImportModal = (modalProps: SyncConfigModalProps) => {
   const { t } = useTranslation();
   const toast = useToast();
   const { config, setConfig } = useLauncherConfig();
   const primaryColor = config.appearance.theme.primaryColor;
   const [token, setToken] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const fields = new Array(6).fill(null);
+  const [busy, setBusy] = useState<"cloud" | "file" | "apply">();
+  const [preview, setPreview] = useState<PortableLauncherSettings>();
+  const showError = (title: string, description?: string) =>
+    toast({ title, description, status: "error" });
 
-  const handleCloseModal = useCallback(() => {
+  const handleClose = () => {
     setToken("");
-    setIsLoading(false);
+    setPreview(undefined);
     modalProps.onClose();
-  }, [modalProps]);
+  };
 
-  const handleImportLauncherConfig = useCallback(async () => {
-    setIsLoading(true);
-    const response = await ConfigService.importLauncherConfig(token);
-    if (response.status === "success") {
-      setConfig(response.data);
-      toast({
-        title: response.message,
-        status: "success",
-      });
-      handleCloseModal();
-    } else {
-      toast({
-        title: response.message,
-        description: response.details,
-        status: "error",
-      });
-      setIsLoading(false);
+  const handleRead = async (source: "cloud" | "file") => {
+    setBusy(source);
+    try {
+      const path =
+        source === "file" ? await open({ filters: settingsFilters }) : null;
+      if (source === "file" && typeof path !== "string") return;
+      const response =
+        typeof path === "string"
+          ? await ConfigService.readLauncherConfigFile(path)
+          : await ConfigService.importLauncherConfig(token);
+      if (response.status === "success") {
+        setPreview(response.data);
+      } else {
+        showError(response.message, response.details);
+      }
+    } catch {
+      showError(t("SyncConfigImportModal.readError"));
+    } finally {
+      setBusy(undefined);
     }
-  }, [handleCloseModal, setConfig, toast, token]);
+  };
+
+  const handleApply = async () => {
+    if (!preview) return;
+    setBusy("apply");
+    try {
+      const response = await ConfigService.applyLauncherConfigImport(preview);
+      if (response.status === "success") {
+        setConfig(response.data);
+        toast({ title: response.message, status: "success" });
+        handleClose();
+      } else {
+        showError(response.message, response.details);
+      }
+    } finally {
+      setBusy(undefined);
+    }
+  };
 
   return (
     <Modal
       size={{ base: "md", lg: "lg", xl: "xl" }}
       returnFocusOnClose={false}
       {...modalProps}
-      onClose={handleCloseModal}
+      onClose={handleClose}
+      closeOnEsc={!busy}
+      closeOnOverlayClick={!busy}
     >
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{t("SyncConfigImportModal.header.title")}</ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton isDisabled={!!busy} />
         <ModalBody>
-          <FormControl>
-            <FormLabel>{t("SyncConfigImportModal.label.token")}</FormLabel>
-            <HStack>
-              <PinInput
-                value={token}
-                onChange={(newToken) => setToken(newToken)}
-                placeholder=""
-                focusBorderColor={`${primaryColor}.500`}
-              >
-                {fields.map((_, index) => (
-                  <PinInputField key={index} autoFocus={index === 0} />
-                ))}
-              </PinInput>
-            </HStack>
-            <FormHelperText>{t("SyncConfigImportModal.helper")}</FormHelperText>
-          </FormControl>
+          {preview ? (
+            <VStack align="start" spacing={2}>
+              <Text>{t("SyncConfigImportModal.overwrite")}</Text>
+              {preview.appearance && (
+                <Text>{t("SyncConfigImportModal.appearance")}</Text>
+              )}
+              {preview.general && (
+                <Text>{t("SyncConfigImportModal.general")}</Text>
+              )}
+            </VStack>
+          ) : (
+            <FormControl>
+              <FormLabel>{t("SyncConfigImportModal.label.token")}</FormLabel>
+              <HStack>
+                <PinInput
+                  value={token}
+                  onChange={setToken}
+                  isDisabled={!!busy}
+                  placeholder=""
+                  focusBorderColor={`${primaryColor}.500`}
+                >
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <PinInputField key={index} />
+                  ))}
+                </PinInput>
+              </HStack>
+              <FormHelperText>
+                {t("SyncConfigImportModal.helper")}
+              </FormHelperText>
+            </FormControl>
+          )}
         </ModalBody>
-        <ModalFooter>
-          <Button variant="ghost" onClick={handleCloseModal}>
-            {t("General.cancel")}
-          </Button>
-          <Button
-            isLoading={isLoading}
-            colorScheme={primaryColor}
-            onClick={handleImportLauncherConfig}
-            isDisabled={!/^[0-9]{6}$/.test(token)}
-          >
-            {t("General.finish")}
-          </Button>
+        <ModalFooter gap={2}>
+          {preview ? (
+            <>
+              <Button
+                variant="ghost"
+                isDisabled={!!busy}
+                onClick={() => setPreview(undefined)}
+              >
+                {t("General.cancel")}
+              </Button>
+              <Button
+                colorScheme={primaryColor}
+                isLoading={busy === "apply"}
+                onClick={handleApply}
+              >
+                {t("SyncConfigImportModal.apply")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                isLoading={busy === "cloud"}
+                isDisabled={!!busy || !/^[0-9]{6}$/.test(token)}
+                onClick={() => handleRead("cloud")}
+              >
+                {t("SyncConfigImportModal.previewCode")}
+              </Button>
+              <Button
+                colorScheme={primaryColor}
+                isLoading={busy === "file"}
+                isDisabled={!!busy}
+                onClick={() => handleRead("file")}
+              >
+                {t("SyncConfigImportModal.openFile")}
+              </Button>
+            </>
+          )}
         </ModalFooter>
       </ModalContent>
     </Modal>

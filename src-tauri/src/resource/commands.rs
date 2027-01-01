@@ -173,6 +173,7 @@ pub async fn download_game_server(
       dest: dest.clone().into(),
       filename: None,
       sha1: Some(download_info.sha1.clone()),
+      sha256: None,
     })],
     true,
   )
@@ -220,6 +221,7 @@ pub async fn update_mods(
       dest: new_file_path.clone(),
       filename: None,
       sha1: Some(query.sha1.clone()),
+      sha256: None,
     };
     download_tasks.push(PTaskParam::Download(download_param));
   }

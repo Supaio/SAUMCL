@@ -37,6 +37,11 @@ export interface CommunityFeed {
   links: CommunityLink[];
 }
 
+export interface PublishedRewards {
+  revision: string;
+  rewards: RewardOffer[];
+}
+
 export interface CommunityDraft {
   schemaVersion: 1;
   lastCollectedAt: string | null;

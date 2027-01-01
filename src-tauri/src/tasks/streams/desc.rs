@@ -13,6 +13,8 @@ where
   pub task_group: Option<String>,
   pub total: i64,
   pub current: i64,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub etag: Option<String>,
   pub payload: T,
   pub status: PStatus,
 }
@@ -69,6 +71,7 @@ where
       task_group,
       total,
       current: 0,
+      etag: None,
       payload,
       status,
     }

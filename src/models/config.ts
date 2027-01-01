@@ -74,6 +74,19 @@ export interface GameDirectory {
   dir: string;
 }
 
+export interface PortableLauncherSettings {
+  appearance?: {
+    theme?: Partial<LauncherConfig["appearance"]["theme"]>;
+    font?: Pick<LauncherConfig["appearance"]["font"], "fontSize">;
+    background?: Pick<LauncherConfig["appearance"]["background"], "autoDarken">;
+    accessibility?: Partial<LauncherConfig["appearance"]["accessibility"]>;
+  };
+  general?: {
+    general?: Pick<LauncherConfig["general"]["general"], "language">;
+    functionality?: Partial<LauncherConfig["general"]["functionality"]>;
+  };
+}
+
 export interface LauncherConfig {
   basicInfo: {
     launcherVersion: string;

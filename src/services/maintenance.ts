@@ -105,6 +105,10 @@ export class MaintenanceService {
     return invoke("retrieve_published_campus_draft");
   }
 
+  static retrievePreviousDraft(): Promise<PublishedCampusDraft | null> {
+    return invoke("retrieve_previous_campus_draft");
+  }
+
   static async publishDraft(
     draft: CampusDraft,
     revision: string,

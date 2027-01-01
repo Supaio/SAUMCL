@@ -58,18 +58,127 @@ pub fn reset_launcher_config(app: AppHandle) -> SJMCLResult<LauncherConfig> {
   Ok(state.clone())
 }
 
+const PORTABLE_SETTINGS: &[&str] = &[
+  "/appearance/theme/primaryColor",
+  "/appearance/theme/colorMode",
+  "/appearance/theme/useLiquidGlassDesign",
+  "/appearance/theme/headNavStyle",
+  "/appearance/theme/launchInterface",
+  "/appearance/theme/cowSceneCollision",
+  "/appearance/theme/showHomeGlobe",
+  "/appearance/font/fontSize",
+  "/appearance/background/autoDarken",
+  "/appearance/accessibility/invertColors",
+  "/appearance/accessibility/enhanceContrast",
+  "/general/general/language",
+  "/general/functionality/discoverPage",
+  "/general/functionality/instancesNavType",
+  "/general/functionality/launchPageQuickSwitch",
+  "/general/functionality/autoDownloadJava",
+  "/general/functionality/resourceTranslation",
+  "/general/functionality/translatedFilenamePrefix",
+  "/general/functionality/skipFirstScreenOptions",
+];
+
+fn portable_settings(input: &Value) -> SJMCLResult<Value> {
+  let mut settings = json!({});
+  for path in PORTABLE_SETTINGS {
+    if let Some(value) = input.pointer(path) {
+      let mut field = &mut settings;
+      for key in path.trim_start_matches('/').split('/') {
+        field = &mut field[key];
+      }
+      *field = value.clone();
+    }
+  }
+  if settings
+    .as_object()
+    .is_none_or(|settings| settings.is_empty())
+  {
+    return Err(LauncherConfigError::InvalidImportSettings.into());
+  }
+  let parsed = serde_json::from_value::<LauncherConfig>(settings.clone())
+    .map_err(|_| LauncherConfigError::InvalidImportSettings)?;
+  if !(85..=115).contains(&parsed.appearance.font.font_size)
+    || !matches!(
+      parsed.appearance.theme.color_mode.as_str(),
+      "light" | "dark" | "system"
+    )
+    || !matches!(parsed.appearance.theme.launch_interface.as_str(), "a" | "b")
+  {
+    return Err(LauncherConfigError::InvalidImportSettings.into());
+  }
+  Ok(settings)
+}
+
+fn merge_portable_settings(
+  current: &LauncherConfig,
+  imported: &Value,
+) -> SJMCLResult<LauncherConfig> {
+  let imported = portable_settings(imported)?;
+  let mut merged = serde_json::to_value(current).map_err(std::io::Error::other)?;
+  for path in PORTABLE_SETTINGS {
+    if let Some(replacement) = imported.pointer(path)
+      && let Some(current) = merged.pointer_mut(path)
+    {
+      *current = replacement.clone();
+    }
+  }
+  serde_json::from_value(merged).map_err(|_| LauncherConfigError::InvalidImportSettings.into())
+}
+
+#[tauri::command]
+pub async fn export_launcher_config_file(app: AppHandle, path: PathBuf) -> SJMCLResult<()> {
+  let config = retrieve_launcher_config(app)?;
+  let settings = portable_settings(&serde_json::to_value(config).map_err(std::io::Error::other)?)?;
+  sjmcl_types::storage::save_json_async(&settings, &path).await?;
+  Ok(())
+}
+
+#[tauri::command]
+pub async fn read_launcher_config_file(path: PathBuf) -> SJMCLResult<Value> {
+  use tokio::io::AsyncReadExt;
+
+  const MAX_SETTINGS_BYTES: u64 = 256 * 1024;
+  let file = tokio::fs::File::open(path).await?;
+  let mut bytes = Vec::new();
+  file
+    .take(MAX_SETTINGS_BYTES + 1)
+    .read_to_end(&mut bytes)
+    .await?;
+  if bytes.len() as u64 > MAX_SETTINGS_BYTES {
+    return Err(LauncherConfigError::InvalidImportSettings.into());
+  }
+  let settings =
+    serde_json::from_slice(&bytes).map_err(|_| LauncherConfigError::InvalidImportSettings)?;
+  portable_settings(&settings)
+}
+
+#[tauri::command]
+pub fn apply_launcher_config_import(
+  app: AppHandle,
+  settings: Value,
+) -> SJMCLResult<LauncherConfig> {
+  let binding = app.state::<Mutex<LauncherConfig>>();
+  let mut current = binding.lock()?;
+  let new_config = merge_portable_settings(&current, &settings)?;
+  new_config.save()?;
+  *current = new_config;
+  Ok(current.clone())
+}
+
 #[tauri::command]
 pub async fn export_launcher_config(
   app: AppHandle,
   client: tauri::State<'_, reqwest::Client>,
 ) -> SJMCLResult<String> {
-  let binding = app.state::<Mutex<LauncherConfig>>();
-  let state = { binding.lock()?.clone() };
+  let config = retrieve_launcher_config(app.clone())?;
+  let settings = portable_settings(&serde_json::to_value(config).map_err(std::io::Error::other)?)?;
   match client
     .post("https://mc.sjtu.cn/api-sjmcl/settings")
     .json(&json!({
       "version": app.package_info().version.to_string(),
-      "json_data": state,
+      "json_data": settings,
     }))
     .send()
     .await
@@ -100,7 +209,7 @@ pub async fn import_launcher_config(
   app: AppHandle,
   client: tauri::State<'_, reqwest::Client>,
   code: String,
-) -> SJMCLResult<LauncherConfig> {
+) -> SJMCLResult<Value> {
   match client
     .post("https://mc.sjtu.cn/api-sjmcl/validate")
     .json(&json!({
@@ -117,16 +226,7 @@ pub async fn import_launcher_config(
         .await
         .map_err(|_| LauncherConfigError::FetchError)?;
       if status.is_success() {
-        let new_config: LauncherConfig =
-          serde_json::from_value(json).map_err(|_| LauncherConfigError::FetchError)?;
-        let binding = app.state::<Mutex<LauncherConfig>>();
-        let mut state = binding.lock()?;
-
-        let preserved_fields = &["run_count", "local_game_directories", "extra_java_paths"];
-        state.replace_with_preserved(new_config, preserved_fields);
-        state.save()?;
-
-        Ok(state.clone())
+        portable_settings(&json)
       } else {
         let message = json["message"]
           .as_str()
@@ -394,11 +494,12 @@ pub async fn download_launcher_update(app: AppHandle, version: VersionMetaInfo) 
 pub async fn install_launcher_update(
   app: AppHandle,
   downloaded_filename: String,
+  version: Option<String>,
   restart: bool,
 ) -> SJMCLResult<()> {
   #[cfg(target_os = "windows")]
   {
-    updater::install_update_windows(&app, downloaded_filename, restart).await
+    updater::install_update_windows(&app, downloaded_filename, version, restart).await
   }
   #[cfg(target_os = "macos")]
   {
@@ -419,4 +520,60 @@ pub fn retrieve_supported_graphics_renderers(api: String) -> SJMCLResult<Vec<Str
   };
 
   Ok(supported_graphics_renderers(&api))
+}
+
+#[cfg(test)]
+mod tests {
+  use serde_json::json;
+
+  use crate::launcher_config::commands::{merge_portable_settings, portable_settings};
+  use crate::launcher_config::models::LauncherConfig;
+
+  #[test]
+  fn a_legacy_settings_import_cannot_overwrite_local_paths_commands_or_account() {
+    let mut original = LauncherConfig::default();
+    original.global_game_config.game_java.exec_path = "/local/java".into();
+    original
+      .global_game_config
+      .advanced
+      .custom_commands
+      .precall_command = "local-command".into();
+    original.download.proxy.host = "local-proxy".into();
+    original.states.shared.selected_player_id = "local-player".into();
+    original.run_count = 42;
+
+    let input = json!({
+      "appearance": { "theme": { "colorMode": "dark" } },
+      "globalGameConfig": {
+        "gameJava": { "execPath": "/foreign/java" },
+        "advanced": { "customCommands": { "precallCommand": "foreign-command" } }
+      },
+      "download": { "proxy": { "host": "foreign-proxy" } },
+      "states": { "shared": { "selectedPlayerId": "foreign-player" } },
+      "runCount": 0
+    });
+    assert_eq!(
+      portable_settings(&input).unwrap(),
+      json!({ "appearance": { "theme": { "colorMode": "dark" } } })
+    );
+    let mut expected = original.clone();
+    expected.appearance.theme.color_mode = "dark".into();
+    assert_eq!(
+      merge_portable_settings(&original, &input).unwrap(),
+      expected
+    );
+    let exported = portable_settings(&serde_json::to_value(&original).unwrap()).unwrap();
+    assert!(exported.get("globalGameConfig").is_none());
+    assert!(exported.get("download").is_none());
+    assert!(exported.get("states").is_none());
+  }
+
+  #[test]
+  fn invalid_or_empty_settings_are_rejected_before_application() {
+    assert!(portable_settings(&json!({ "appearance": { "font": { "fontSize": 0 } } })).is_err());
+    assert!(
+      portable_settings(&json!({ "appearance": { "theme": { "colorMode": false } } })).is_err()
+    );
+    assert!(portable_settings(&json!({ "extraJavaPaths": ["/local/java"] })).is_err());
+  }
 }

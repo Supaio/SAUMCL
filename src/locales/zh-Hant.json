@@ -490,7 +490,7 @@
       "unpublished": "未發佈",
       "check": "檢查檔案",
       "upload": "模擬託管",
-      "download": "模擬玩家預先下載",
+      "download": "演練安裝",
       "restage": "重新模擬託管",
       "retry": "重試",
       "repeat": "重新檢查",
@@ -498,15 +498,18 @@
       "configId": "模擬設定",
       "reused": "已重用",
       "external": "僅驗證本機檔案，已略過 {{total}} 個線上資源。",
+      "assembled": "已解包 {{bundled}} 個檔案，裝入 {{added}} 個本機追加模組。",
+      "additionsOnly": "已裝入 {{added}} 個本機追加模組。",
+      "pendingFiles": "還有 {{total}} 個檔案待連線取得。",
       "running": {
         "check": "正在檢查",
         "upload": "正在模擬託管",
-        "download": "正在驗證副本"
+        "download": "正在解包與驗證"
       },
       "done": {
         "check": "檔案與可用空間檢查通過",
         "upload": "已產生本機模擬設定",
-        "download": "預先下載副本驗證通過"
+        "download": "本機安裝演練通過"
       }
     },
     "sources": {
@@ -2128,14 +2131,14 @@
     }
   },
   "MaintenanceCommunity": {
+    "archive": "封存活動",
+    "archives": "已封存（{{count}}）",
+    "archived": "活動已封存",
+    "restore": "取消封存",
+    "restored": "活動已還原",
     "title": "福利審核與社群友鏈",
     "rewardsTab": "福利候選",
-    "collectHint": "本頁開啟時，每 6 小時檢查一次官方新聞。新活動需手動審核。",
-    "collect": "採集官方消息",
-    "saveBeforeCollect": "請先儲存變更，再重新採集",
     "addReward": "手動新增",
-    "lastCollected": "上次採集：{{date}}",
-    "never": "尚未採集",
     "inboxEmpty": "暫無待審核活動",
     "chooseReward": "選擇候選活動",
     "untitled": "未命名",
@@ -2146,20 +2149,32 @@
     "dateHint": "填寫日期（YYYY-MM-DD）或附時區的時間。領取與兌換的截止時間分開填寫。",
     "status": {
       "pending": "待審核",
+      "reviewed": "已審核",
       "approved": "已審核 · 待發布",
+      "published": "已發布",
+      "publishedChanged": "已發布 · 草稿有改動",
       "rejected": "已忽略"
     },
     "approve": "審核通過並儲存",
     "reject": "忽略並儲存",
     "saved": "草稿已儲存",
-    "approvedSaved": "已通過審核，尚未對外發布",
+    "publish": "發布給玩家",
+    "publishConfirm": "將向玩家發布「{{title}}」。",
+    "withdraw": "撤回活動",
+    "withdrawConfirm": "「{{title}}」將在玩家重新整理後下架。",
+    "published": "已發布，玩家重新整理後可見",
+    "withdrawn": "活動已撤回",
+    "unchanged": "線上活動已是最新狀態",
+    "publishFailed": "活動更新失敗",
+    "invalidPublication": "請核對活動內容和線上清單後重試。",
+    "refreshPublished": "重新整理發布狀態",
+    "onlineUnavailable": "無法讀取發布狀態，請重試或聯絡 Supaio。",
     "rejectedSaved": "已忽略此消息",
     "previewApplied": "已開啟社群預覽",
     "previewCleared": "已恢復公開清單",
     "exported": "已匯出公開清單",
     "clearPreview": "退出社群預覽",
     "export": "匯出公開清單",
-    "exportHint": "僅匯出已審核活動和已啟用的友站連結。匯出後不會自動發布。",
     "linksHint": "大學名稱以英文縮寫開頭，依縮寫排序。QQ群可只填群號。",
     "addLink": "新增友鏈",
     "linkKind": "卡片類型",
@@ -2192,6 +2207,10 @@
     "save": "儲存草稿",
     "saveAndPreview": "儲存並預覽",
     "publishing": {
+      "previous": "查看上一版",
+      "previousRevision": "上一版設定",
+      "noPrevious": "沒有上一版校服設定",
+      "previousMatches": "上一版設定與草稿一致",
       "title": "發佈給玩家",
       "channel": "校服發佈",
       "project": "川瀧 MC 服 · 公開設定",
@@ -2283,7 +2302,6 @@
       "INVALID_DRAFT": "請檢查文字長度和位址。伺服器位址不可有空格，下載連結須以 http:// 或 https:// 開頭且不含帳號密碼。",
       "STORAGE_FAILED": "無法讀取或寫入檔案，請檢查所選路徑和存取權限。",
       "unknown": "操作暫時無法完成，請重試。",
-      "COLLECTION_FAILED": "無法採集官方消息，已保留原有審核列表，請稍後重試。",
       "PACK_VERSION_REQUIRED": "維護人員尚未填寫整合包版本。",
       "PACK_DOWNLOAD_FAILED": "整合包下載失敗，請檢查網路、下載代理及下載位址後重試。",
       "PACK_WRITE_FAILED": "無法儲存整合包，請檢查磁碟空間和寫入權限。",
@@ -2301,10 +2319,11 @@
       "INVALID_CAMPUS_CONFIG": "校服設定無效，請聯絡維護人員檢查。",
       "HOST_NOT_STAGED": "模擬設定缺失或已變更，請重新模擬託管。",
       "HOST_SPACE_UNKNOWN": "無法確認快取磁碟的可用空間，請檢查快取目錄。",
-      "HOST_DISK_FULL": "快取磁碟空間不足，無法儲存託管檔案和預先下載副本。",
+      "HOST_DISK_FULL": "快取磁碟空間不足，請清出空間後再試。",
       "HOST_CAPACITY": "本次模擬託管的檔案總量超過 8 GiB。",
       "HOST_CLEANUP_FAILED": "無法清理暫存驗證目錄，請檢查檔案佔用後重試。",
-      "HOST_HASH_MISMATCH": "檔案驗證失敗，請重新選擇檔案或重新模擬託管。"
+      "HOST_HASH_MISMATCH": "檔案驗證失敗，請重新選擇檔案或重新模擬託管。",
+      "HOST_ASSEMBLY_FAILED": "解包失敗。請檢查整合包檔案或重新匯出。"
     },
     "applyPreview": "預覽草稿",
     "previewApplied": "草稿已儲存，預覽已更新",
@@ -2743,7 +2762,49 @@
             "FETCH_ERROR": "與伺服器通訊失敗",
             "INVALID_CODE": "同步碼無效，請檢查後重試。",
             "CODE_EXPIRED": "同步碼已過期，請取得新碼。",
-            "VERSION_MISMATCH": "啟動器版本不匹配"
+            "VERSION_MISMATCH": "啟動器版本不匹配",
+            "INVALID_IMPORT_SETTINGS": "此檔案或同步碼沒有可匯入的設定。"
+          }
+        }
+      },
+      "exportLauncherConfigFile": {
+        "success": "設定檔案已儲存",
+        "error": {
+          "title": "無法儲存設定檔案"
+        }
+      },
+      "readLauncherConfigFile": {
+        "error": {
+          "title": "無法讀取設定檔案",
+          "description": {
+            "INVALID_IMPORT_SETTINGS": "此檔案或同步碼沒有可匯入的設定。"
+          }
+        }
+      },
+      "applyLauncherConfigImport": {
+        "success": "設定已套用",
+        "error": {
+          "title": "無法套用設定",
+          "description": {
+            "INVALID_IMPORT_SETTINGS": "此檔案或同步碼沒有可匯入的設定。"
+          }
+        }
+      },
+      "downloadLauncherUpdate": {
+        "error": {
+          "title": "無法下載更新",
+          "description": {
+            "UPDATE_CHECKSUM_UNAVAILABLE": "無法取得更新檔案的校驗值。請稍後再試。",
+            "UPDATE_CHECKSUM_MISMATCH": "更新檔案校驗失敗，請重新下載。"
+          }
+        }
+      },
+      "installLauncherUpdate": {
+        "error": {
+          "title": "無法安裝更新",
+          "description": {
+            "UPDATE_CHECKSUM_UNAVAILABLE": "無法取得更新檔案的校驗值。請稍後再試。",
+            "UPDATE_CHECKSUM_MISMATCH": "更新檔案校驗失敗，請重新下載。"
           }
         }
       },
@@ -3629,7 +3690,10 @@
       "token": "同步碼"
     },
     "helper": "在另一部裝置輸入此同步碼。請勿轉傳。",
-    "countdown": "{{seconds}} 秒後重新整理"
+    "cloudNotice": "產生同步碼會將語言、主題等介面偏好上傳至 SJMCL 同步服務。",
+    "generateCode": "產生同步碼",
+    "saveFile": "儲存為 JSON",
+    "fileError": "無法儲存設定檔案"
   },
   "SyncConfigImportModal": {
     "header": {
@@ -3638,7 +3702,14 @@
     "label": {
       "token": "同步碼"
     },
-    "helper": "輸入另一部裝置產生的同步碼。"
+    "helper": "輸入另一部裝置產生的同步碼。",
+    "overwrite": "套用後將覆寫以下設定。",
+    "appearance": "外觀偏好",
+    "general": "語言與一般偏好",
+    "apply": "套用設定",
+    "previewCode": "預覽同步設定",
+    "openFile": "開啟 JSON 檔案",
+    "readError": "無法讀取設定檔案"
   },
   "Tauri": {
     "windowTitle": {

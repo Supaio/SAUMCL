@@ -25,91 +25,151 @@ import {
 } from "@chakra-ui/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuExternalLink, LuGift, LuPlus, LuTrash2 } from "react-icons/lu";
+import { useSharedModals } from "@/contexts/shared-modal";
 import { useToast } from "@/contexts/toast";
-import { CommunityDraft, CommunityLink, RewardOffer } from "@/models/community";
+import {
+  CommunityDraft,
+  CommunityLink,
+  PublishedRewards,
+  RewardDraft,
+  RewardOffer,
+} from "@/models/community";
 import { CommunityService } from "@/services/community";
 import {
   officialRewardUrl,
+  rewardState,
   validCommunityLink,
   validReward,
 } from "@/utils/community";
 
-const SCAN_INTERVAL = 6 * 60 * 60 * 1000;
+function readArchivedRewards(key: string): RewardOffer[] {
+  try {
+    const values = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(values)
+      ? values.filter((offer) => validReward(offer, false))
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 const MaintenanceCommunityPanel = ({
+  accountUuid,
   onError,
 }: {
+  accountUuid: string;
   onError: (error: unknown) => void;
 }) => {
   const { t } = useTranslation();
   const toast = useToast();
+  const { openGenericConfirmDialog } = useSharedModals();
   const [draft, setDraft] = useState<CommunityDraft | null>(null);
+  const archiveKey = `saumcl.community.archive.${accountUuid}`;
+  const [archives, setArchives] = useState(() =>
+    readArchivedRewards(archiveKey)
+  );
   const [selectedId, setSelectedId] = useState("");
   const [linkId, setLinkId] = useState("");
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [reload, setReload] = useState(0);
-  const stateRef = useRef({ draft, busy, dirty });
-  stateRef.current = { draft, busy, dirty };
-  const reward = draft?.rewards.find((item) => item.offer.id === selectedId);
+  const [published, setPublished] = useState<PublishedRewards | null>();
+  const [publicRefresh, setPublicRefresh] = useState(0);
+  const stateRef = useRef({ busy, dirty });
+  stateRef.current = { busy, dirty };
+  const archiveIds = new Set(archives.map((offer) => offer.id));
+  const visibleDrafts = (draft?.rewards ?? []).filter(
+    (item) => !archiveIds.has(item.offer.id)
+  );
+  const reward = visibleDrafts.find((item) => item.offer.id === selectedId);
+  const visiblePublished = (published?.rewards ?? []).filter(
+    (offer) => !archiveIds.has(offer.id)
+  );
+  const liveReward = visiblePublished.find((offer) => offer.id === selectedId);
+  const onlineOnly = visiblePublished.filter(
+    (offer) => !draft?.rewards.some((item) => item.offer.id === offer.id)
+  );
   const link = draft?.links.find((item) => item.id === linkId);
   const notify = (key: string) =>
     toast({ title: t(`MaintenanceCommunity.${key}`), status: "success" });
+  const selectedOffer = liveReward ?? reward?.offer;
+  const canArchive =
+    !!selectedOffer &&
+    (rewardState(selectedOffer) === "expired" ||
+      (!!published && !liveReward && reward?.status === "approved"));
 
-  const handleCollect = useCallback(async () => {
-    if (
-      stateRef.current.busy ||
-      stateRef.current.dirty ||
-      document.visibilityState === "hidden"
-    )
-      return;
-    setBusy(true);
+  const writeArchive = (offers: RewardOffer[]) => {
     try {
-      const result = await CommunityService.collectCandidates();
-      setDraft(result);
-      setSelectedId((current) =>
-        result.rewards.some((item) => item.offer.id === current)
-          ? current
-          : ((
-              result.rewards.find((item) => item.status === "pending") ??
-              result.rewards[0]
-            )?.offer.id ?? "")
-      );
-    } catch (error) {
-      onError(error);
-    } finally {
-      setBusy(false);
+      localStorage.setItem(archiveKey, JSON.stringify(offers));
+      setArchives(offers);
+      return true;
+    } catch {
+      onError("STORAGE_FAILED");
+      return false;
     }
-  }, [onError]);
+  };
+
+  const handleArchive = (offer: RewardOffer) => {
+    if (
+      writeArchive([offer, ...archives.filter((item) => item.id !== offer.id)])
+    ) {
+      if (offer.id === selectedId) setSelectedId("");
+      notify("archived");
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    void CommunityService.retrievePublishedRewards().then(
+      (result) => {
+        if (active) setPublished(result);
+      },
+      () => {
+        if (active) setPublished(null);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [publicRefresh]);
+
+  const refreshPublished = () => {
+    setPublished(undefined);
+    setPublicRefresh((value) => value + 1);
+  };
+
+  const rewardStatus = (item: RewardDraft) => {
+    const live = published?.rewards.find((offer) => offer.id === item.offer.id);
+    if (!live)
+      return item.status === "approved" && !published
+        ? "reviewed"
+        : item.status;
+    const keys = Object.keys(live) as (keyof RewardOffer)[];
+    return keys.every((key) => live[key] === item.offer[key])
+      ? "published"
+      : "publishedChanged";
+  };
 
   useEffect(() => {
     let active = true;
     setBusy(true);
     const load = async () => {
       try {
-        let result = await CommunityService.retrieveDraft();
-        if (!active) return;
-        setDraft(result);
-        const due =
-          !result.lastCollectedAt ||
-          Date.now() - Date.parse(result.lastCollectedAt) >= SCAN_INTERVAL;
-        if (due && document.visibilityState !== "hidden") {
-          try {
-            result = await CommunityService.collectCandidates();
-          } catch (error) {
-            if (active) onError(error);
-          }
-        }
+        const result = await CommunityService.retrieveDraft();
         if (active) {
           setDraft(result);
+          const archived = new Set(
+            readArchivedRewards(archiveKey).map((offer) => offer.id)
+          );
+          const visible = result.rewards.filter(
+            (item) => !archived.has(item.offer.id)
+          );
           setSelectedId(
-            (
-              result.rewards.find((item) => item.status === "pending") ??
-              result.rewards[0]
-            )?.offer.id ?? ""
+            (visible.find((item) => item.status === "pending") ?? visible[0])
+              ?.offer.id ?? ""
           );
           setLinkId(result.links[0]?.id ?? "");
         }
@@ -120,24 +180,10 @@ const MaintenanceCommunityPanel = ({
       }
     };
     void load();
-    const checkDue = () => {
-      const current = stateRef.current;
-      if (
-        current.draft &&
-        (!current.draft.lastCollectedAt ||
-          Date.now() - Date.parse(current.draft.lastCollectedAt) >=
-            SCAN_INTERVAL)
-      )
-        void handleCollect();
-    };
-    const timer = setInterval(checkDue, 30 * 60 * 1000);
-    document.addEventListener("visibilitychange", checkDue);
     return () => {
       active = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", checkDue);
     };
-  }, [handleCollect, onError, reload]);
+  }, [archiveKey, onError, reload]);
 
   const updateOffer = (patch: Partial<RewardOffer>) => {
     if (!draft || !reward) return;
@@ -180,6 +226,38 @@ const MaintenanceCommunityPanel = ({
     setDirty(false);
     return true;
   };
+  const handleRestoreReward = async (offer: RewardOffer) => {
+    if (!draft || dirty || busy) return;
+    setBusy(true);
+    try {
+      const alreadyAvailable =
+        draft.rewards.some((item) => item.offer.id === offer.id) ||
+        published?.rewards.some((item) => item.id === offer.id);
+      if (!alreadyAvailable) {
+        if (draft.rewards.length >= 200) {
+          onError("INVALID_DRAFT");
+          return;
+        }
+        const restored: RewardDraft = {
+          offer,
+          status: "pending",
+          reviewedAt: null,
+        };
+        if (
+          !(await persist({ ...draft, rewards: [...draft.rewards, restored] }))
+        )
+          return;
+      }
+      if (writeArchive(archives.filter((item) => item.id !== offer.id))) {
+        setSelectedId(offer.id);
+        notify("restored");
+      }
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
   const handleSave = async () => {
     if (!draft) return;
     setBusy(true);
@@ -212,18 +290,86 @@ const MaintenanceCommunityPanel = ({
         ),
       };
       if (await persist(next))
-        notify(status === "approved" ? "approvedSaved" : "rejectedSaved");
+        notify(status === "approved" ? "saved" : "rejectedSaved");
     } catch (error) {
       onError(error);
     } finally {
       setBusy(false);
     }
   };
+  const handlePublish = (withdraw: boolean) => {
+    const offer = withdraw ? liveReward : reward?.offer;
+    if (
+      !offer ||
+      !published ||
+      busy ||
+      (!withdraw &&
+        (dirty ||
+          reward?.status !== "approved" ||
+          rewardState(offer) === "expired"))
+    )
+      return;
+    const action = withdraw ? "withdraw" : "publish";
+    const buttonLabel = t(`MaintenanceCommunity.${action}`);
+    const revision = published.revision;
+    openGenericConfirmDialog({
+      title: buttonLabel,
+      body: t(`MaintenanceCommunity.${action}Confirm`, { title: offer.title }),
+      btnOK: buttonLabel,
+      isAlert: withdraw,
+      onOKCallback: async () => {
+        if (stateRef.current.busy || (!withdraw && stateRef.current.dirty))
+          return;
+        stateRef.current.busy = true;
+        setBusy(true);
+        try {
+          const result = await CommunityService.publishReward(
+            offer.id,
+            revision,
+            withdraw
+          );
+          notify(
+            result === "unchanged"
+              ? "unchanged"
+              : withdraw
+                ? "withdrawn"
+                : "published"
+          );
+          if (withdraw && !stateRef.current.dirty) handleArchive(offer);
+        } catch (error) {
+          const base = "MaintenanceSettingsPage.publishing";
+          const message =
+            error === "invalidDraft"
+              ? t("MaintenanceCommunity.invalidPublication")
+              : t(`${base}.status.${String(error)}`, {
+                  defaultValue: t(`${base}.status.requestFailed`),
+                });
+          openGenericConfirmDialog({
+            title: t("MaintenanceCommunity.publishFailed"),
+            body: (
+              <VStack align="stretch" spacing={2}>
+                <Text>{message}</Text>
+                <Text>{t(`${base}.contact`)}</Text>
+              </VStack>
+            ),
+            btnOK: t("General.close"),
+            btnCancel: "",
+            isAlert: true,
+          });
+        } finally {
+          setBusy(false);
+          refreshPublished();
+        }
+      },
+    });
+  };
   const handlePreview = async (clear = false) => {
     if (!draft) return;
     setBusy(true);
     try {
-      await CommunityService.applyPreview(clear ? null : draft);
+      await CommunityService.applyPreview(
+        clear ? null : { ...draft, rewards: visibleDrafts }
+      );
       notify(clear ? "previewCleared" : "previewApplied");
     } catch (error) {
       onError(error);
@@ -240,7 +386,10 @@ const MaintenanceCommunityPanel = ({
         filters: [{ name: "JSON", extensions: ["json"] }],
       });
       if (!path) return;
-      await CommunityService.exportFeed(draft, path);
+      await CommunityService.exportFeed(
+        { ...draft, rewards: visibleDrafts },
+        path
+      );
       notify("exported");
     } catch (error) {
       onError(error);
@@ -357,41 +506,34 @@ const MaintenanceCommunityPanel = ({
               <TabPanels>
                 <TabPanel px={0}>
                   <VStack align="stretch" spacing={4}>
-                    <Text fontSize="xs" className="secondary-text">
-                      {t("MaintenanceCommunity.collectHint")}
-                    </Text>
-                    <HStack flexWrap="wrap" gap={2}>
-                      <Button
-                        size="sm"
-                        id="collect-rewards"
-                        isDisabled={busy || dirty}
-                        title={
-                          dirty
-                            ? t("MaintenanceCommunity.saveBeforeCollect")
-                            : undefined
-                        }
-                        onClick={() => void handleCollect()}
-                      >
-                        {t("MaintenanceCommunity.collect")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        leftIcon={<LuPlus />}
-                        isDisabled={busy || draft.rewards.length >= 200}
-                        onClick={handleAddReward}
-                      >
-                        {t("MaintenanceCommunity.addReward")}
-                      </Button>
-                      <Text fontSize="xs" className="secondary-text">
-                        {t("MaintenanceCommunity.lastCollected", {
-                          date: draft.lastCollectedAt
-                            ? new Date(draft.lastCollectedAt).toLocaleString()
-                            : t("MaintenanceCommunity.never"),
-                        })}
-                      </Text>
-                    </HStack>
-                    {!draft.rewards.length ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      alignSelf="start"
+                      leftIcon={<LuPlus />}
+                      isDisabled={busy || draft.rewards.length >= 200}
+                      onClick={handleAddReward}
+                    >
+                      {t("MaintenanceCommunity.addReward")}
+                    </Button>
+                    {published !== undefined && (
+                      <HStack flexWrap="wrap" gap={2}>
+                        {!published && (
+                          <Text fontSize="xs" className="secondary-text">
+                            {t("MaintenanceCommunity.onlineUnavailable")}
+                          </Text>
+                        )}
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          isDisabled={busy}
+                          onClick={refreshPublished}
+                        >
+                          {t("MaintenanceCommunity.refreshPublished")}
+                        </Button>
+                      </HStack>
+                    )}
+                    {!visibleDrafts.length && !onlineOnly.length ? (
                       <Text fontSize="sm" className="secondary-text">
                         {t("MaintenanceCommunity.inboxEmpty")}
                       </Text>
@@ -404,17 +546,27 @@ const MaintenanceCommunityPanel = ({
                           size="sm"
                           id="reward-select"
                           value={selectedId}
+                          placeholder={t("MaintenanceCommunity.chooseReward")}
                           isDisabled={busy}
                           onChange={(event) =>
                             setSelectedId(event.target.value)
                           }
                         >
-                          {draft.rewards.map((item) => (
+                          {visibleDrafts.map((item) => (
                             <option key={item.offer.id} value={item.offer.id}>
-                              [{t(`MaintenanceCommunity.status.${item.status}`)}
+                              [
+                              {t(
+                                `MaintenanceCommunity.status.${rewardStatus(item)}`
+                              )}
                               ]{" "}
                               {item.offer.title ||
                                 t("MaintenanceCommunity.untitled")}
+                            </option>
+                          ))}
+                          {onlineOnly.map((offer) => (
+                            <option key={offer.id} value={offer.id}>
+                              [{t("MaintenanceCommunity.status.published")}]{" "}
+                              {offer.title}
                             </option>
                           ))}
                         </Select>
@@ -581,7 +733,9 @@ const MaintenanceCommunityPanel = ({
                               reward.status === "approved" ? "green" : "gray"
                             }
                           >
-                            {t(`MaintenanceCommunity.status.${reward.status}`)}
+                            {t(
+                              `MaintenanceCommunity.status.${rewardStatus(reward)}`
+                            )}
                           </Badge>
                           <Button
                             size="sm"
@@ -603,6 +757,82 @@ const MaintenanceCommunityPanel = ({
                           </Button>
                         </HStack>
                       </>
+                    )}
+                    {(reward?.status === "approved" || liveReward) && (
+                      <HStack flexWrap="wrap" gap={2}>
+                        {reward?.status === "approved" && (
+                          <Button
+                            size="sm"
+                            colorScheme="blue"
+                            id="publish-community-reward"
+                            isDisabled={
+                              busy ||
+                              dirty ||
+                              !published ||
+                              rewardState(reward.offer) === "expired" ||
+                              rewardStatus(reward) === "published"
+                            }
+                            onClick={() => handlePublish(false)}
+                          >
+                            {t("MaintenanceCommunity.publish")}
+                          </Button>
+                        )}
+                        {liveReward && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            id="withdraw-community-reward"
+                            isDisabled={busy}
+                            onClick={() => handlePublish(true)}
+                          >
+                            {t("MaintenanceCommunity.withdraw")}
+                          </Button>
+                        )}
+                      </HStack>
+                    )}
+                    {canArchive && selectedOffer && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        alignSelf="start"
+                        isDisabled={busy || dirty}
+                        onClick={() => handleArchive(selectedOffer)}
+                      >
+                        {t("MaintenanceCommunity.archive")}
+                      </Button>
+                    )}
+                    {archives.length > 0 && (
+                      <Box as="details">
+                        <Box as="summary" cursor="pointer" fontSize="sm">
+                          {t("MaintenanceCommunity.archives", {
+                            count: archives.length,
+                          })}
+                        </Box>
+                        <VStack
+                          align="stretch"
+                          spacing={2}
+                          mt={2}
+                          maxH="14rem"
+                          overflowY="auto"
+                        >
+                          {archives.map((offer) => (
+                            <HStack key={offer.id} justify="space-between">
+                              <Text fontSize="sm">
+                                {offer.title ||
+                                  t("MaintenanceCommunity.untitled")}
+                              </Text>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                isDisabled={busy || dirty}
+                                onClick={() => void handleRestoreReward(offer)}
+                              >
+                                {t("MaintenanceCommunity.restore")}
+                              </Button>
+                            </HStack>
+                          ))}
+                        </VStack>
+                      </Box>
                     )}
                   </VStack>
                 </TabPanel>
@@ -751,18 +981,26 @@ const MaintenanceCommunityPanel = ({
                         </HStack>
                       </>
                     )}
+                    <Button
+                      size="sm"
+                      id="export-community"
+                      variant="outline"
+                      alignSelf="start"
+                      isDisabled={busy || dirty}
+                      onClick={handleExport}
+                    >
+                      {t("MaintenanceCommunity.export")}
+                    </Button>
                   </VStack>
                 </TabPanel>
               </TabPanels>
             </Tabs>
             <Box>
-              <Text fontSize="xs" className="secondary-text" mb={2}>
-                {t(
-                  dirty
-                    ? "MaintenanceSettingsPage.unsaved"
-                    : "MaintenanceCommunity.exportHint"
-                )}
-              </Text>
+              {dirty && (
+                <Text fontSize="xs" className="secondary-text" mb={2}>
+                  {t("MaintenanceSettingsPage.unsaved")}
+                </Text>
+              )}
               <HStack flexWrap="wrap" gap={2}>
                 <Button
                   size="sm"
@@ -789,15 +1027,6 @@ const MaintenanceCommunityPanel = ({
                   onClick={() => void handlePreview(true)}
                 >
                   {t("MaintenanceCommunity.clearPreview")}
-                </Button>
-                <Button
-                  size="sm"
-                  id="export-community"
-                  variant="outline"
-                  isDisabled={busy || dirty}
-                  onClick={handleExport}
-                >
-                  {t("MaintenanceCommunity.export")}
                 </Button>
               </HStack>
             </Box>

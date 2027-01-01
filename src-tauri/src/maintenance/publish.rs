@@ -49,6 +49,19 @@ impl Publisher {
     ))
   }
 
+  pub fn history(&self) -> Result<String, PublishError> {
+    self.relay()?;
+    Ok(format!(
+      "https://gitlab.com/api/v4/projects/{CONFIG_PROJECT}/repository/commits"
+    ))
+  }
+
+  pub fn community_relay(&self) -> Result<Url, PublishError> {
+    let mut url = self.relay()?;
+    url.set_path("/publish/community");
+    Ok(url)
+  }
+
   fn public_url(&self) -> String {
     match self.target() {
       Ok(file) => format!("{file}/raw?ref=main"),
@@ -94,7 +107,7 @@ pub enum PublishError {
 
 #[derive(Deserialize, Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub enum CampusPublishStatus {
+pub enum PublishStatus {
   Updated,
   Unchanged,
 }
@@ -150,7 +163,7 @@ impl PublisherKey {
     publisher_id: &str,
     revision: &str,
     draft: &CampusDraft,
-  ) -> Result<CampusPublishStatus, PublishError> {
+  ) -> Result<PublishStatus, PublishError> {
     if self.id() != publisher_id {
       return Err(PublishError::Unauthorized);
     }
@@ -159,18 +172,21 @@ impl PublisherKey {
     if draft.contains_local_files() {
       return Err(PublishError::InvalidDraft);
     }
-    self.submit(client, url, revision, draft).await
+    self
+      .submit(client, url, "saumcl-campus-publish-v1", revision, draft)
+      .await
   }
 
-  async fn submit(
+  pub(super) async fn submit(
     &self,
     client: &Client,
     url: Url,
+    scope: &str,
     revision: &str,
-    draft: &CampusDraft,
-  ) -> Result<CampusPublishStatus, PublishError> {
+    draft: &impl Serialize,
+  ) -> Result<PublishStatus, PublishError> {
     let body = serde_json::to_vec(&serde_json::json!({
-      "scope": "saumcl-campus-publish-v1",
+      "scope": scope,
       "projectId": CONFIG_PROJECT,
       "revision": revision,
       "issuedAt": Utc::now().timestamp(),
@@ -204,7 +220,7 @@ mod tests {
   use crate::maintenance::auth::tests::valid_key;
   use crate::maintenance::gitlab::read_file;
   use crate::maintenance::publish::{
-    CONFIG_PROJECT, CampusPublishStatus, LEGACY_URL, PublishError, Publisher, PublisherKey,
+    CONFIG_PROJECT, LEGACY_URL, PublishError, PublishStatus, Publisher, PublisherKey,
   };
   use crate::maintenance::storage::CampusDraft;
   use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
@@ -287,7 +303,7 @@ mod tests {
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let current = read_file(&client, &format!("{base}/file")).await.unwrap();
     for (path, result) in [
-      ("publish", Ok(CampusPublishStatus::Updated)),
+      ("publish", Ok(PublishStatus::Updated)),
       ("denied", Err(PublishError::PermissionDenied)),
     ] {
       assert_eq!(
@@ -295,6 +311,7 @@ mod tests {
           .submit(
             &client,
             format!("{base}/{path}").parse().unwrap(),
+            "saumcl-campus-publish-v1",
             &current.revision,
             &draft
           )

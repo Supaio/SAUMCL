@@ -1,10 +1,13 @@
 // Cloudflare Worker. The project, branch and path are never supplied by a caller.
 const PROJECT = 90838392;
-const FILE =
+const REPOSITORY =
   "https://gitlab.com/api/v4/projects/" +
   PROJECT +
-  "/repository/files/public%2Fcampus-server.json";
+  "/repository/files/public%2F";
+const CAMPUS_FILE = REPOSITORY + "campus-server.json";
+const COMMUNITY_FILE = REPOSITORY + "community.json";
 const MAX_BODY = 64 * 1024;
+const MAX_COMMUNITY_FILE = 2 * 1024 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -193,6 +196,122 @@ function validDraft(d) {
   return true;
 }
 
+function validRevision(value) {
+  return (
+    typeof value === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
+  );
+}
+
+function rewardUrl(value, official = false) {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return false;
+    if (official)
+      return (
+        url.protocol === "https:" &&
+        !url.port &&
+        ["minecraft.net", "www.minecraft.net"].includes(url.hostname) &&
+        /\/article\/[^/]+\/?$/.test(url.pathname)
+      );
+    return ["http:", "https:"].includes(url.protocol) && !!url.hostname;
+  } catch {
+    return false;
+  }
+}
+
+function rewardTime(value, end = false) {
+  if (value === null) return null;
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))?$/.test(
+      value
+    )
+  )
+    return NaN;
+  const date = value.slice(0, 10);
+  const day = Date.parse(date + "T00:00:00Z");
+  if (
+    !Number.isFinite(day) ||
+    new Date(day).toISOString().slice(0, 10) !== date
+  )
+    return NaN;
+  return value.length === 10 ? day + (end ? 86_399_999 : 0) : Date.parse(value);
+}
+
+function validRewardId(id) {
+  return (
+    typeof id === "string" && id.length > 0 && encoder.encode(id).length <= 128
+  );
+}
+
+function validOffer(offer) {
+  const text = (value, max) =>
+    typeof value === "string" && !!value.trim() && [...value].length <= max;
+  if (
+    !exactFields(offer, [
+      "id",
+      "title",
+      "description",
+      "kind",
+      "edition",
+      "sourceUrl",
+      "claimUrl",
+      "startsAt",
+      "earnUntil",
+      "redeemUntil",
+      "requiresCode",
+      "noEndDate",
+    ]) ||
+    !validRewardId(offer.id) ||
+    !text(offer.title, 200) ||
+    !text(offer.description, 4000) ||
+    !["cape", "skin", "addon", "other"].includes(offer.kind) ||
+    !["java", "bedrock", "both", "other"].includes(offer.edition) ||
+    !rewardUrl(offer.sourceUrl, true) ||
+    !rewardUrl(offer.claimUrl) ||
+    typeof offer.requiresCode !== "boolean" ||
+    typeof offer.noEndDate !== "boolean"
+  )
+    return false;
+  const start = rewardTime(offer.startsAt);
+  const earn = rewardTime(offer.earnUntil, true);
+  const redeem = rewardTime(offer.redeemUntil, true);
+  return (
+    ![start, earn, redeem].some(Number.isNaN) &&
+    (offer.requiresCode || redeem === null) &&
+    offer.noEndDate === (earn === null && redeem === null) &&
+    (start === null || earn === null || start <= earn) &&
+    (start === null || redeem === null || start <= redeem) &&
+    (earn === null || redeem === null || earn <= redeem)
+  );
+}
+
+function validRewardChange(change) {
+  return (
+    exactFields(change, ["id", "offer"]) &&
+    validRewardId(change.id) &&
+    (change.offer === null ||
+      (validOffer(change.offer) && change.id === change.offer.id))
+  );
+}
+
+function validCommunityFeed(feed) {
+  if (
+    !exactFields(feed, ["schemaVersion", "rewards", "links"]) ||
+    feed.schemaVersion !== 1 ||
+    !Array.isArray(feed.rewards) ||
+    !Array.isArray(feed.links) ||
+    feed.rewards.length > 200 ||
+    feed.links.length > 60 ||
+    !feed.rewards.every(validOffer) ||
+    !feed.links.every((link) => validRewardId(link?.id))
+  )
+    return false;
+  const ids = [...feed.rewards, ...feed.links].map(({ id }) => id);
+  return new Set(ids).size === ids.length;
+}
+
 function decode64(value) {
   return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 }
@@ -248,24 +367,63 @@ function reply(status, result = null) {
   });
 }
 
-async function update({ revision, draft }, token) {
+async function readFile(url, limit) {
   // Anonymous read also checks that players will be able to retrieve the file.
-  const online = await fetch(FILE + "?ref=main", {
+  const online = await fetch(url + "?ref=main", {
     redirect: "manual",
     headers: { "Cache-Control": "no-cache" },
   });
   if (online.status === 429) return reply(429);
   if (!online.ok) return reply(online.status === 404 ? 404 : 502);
   const file = await online.json();
-  if (file.last_commit_id !== revision) return reply(409);
   if (
+    !validRevision(file.last_commit_id) ||
     file.encoding !== "base64" ||
     typeof file.content !== "string" ||
-    file.content.length > 96 * 1024
+    file.content.length > limit * 1.5
   )
     return reply(502);
-  const current = JSON.parse(decoder.decode(decode64(file.content)));
-  if (
+  const content = JSON.parse(decoder.decode(decode64(file.content)));
+  return { revision: file.last_commit_id, content };
+}
+
+async function retrieveRewards() {
+  const current = await readFile(COMMUNITY_FILE, MAX_COMMUNITY_FILE);
+  if (current instanceof Response) return current;
+  if (!validCommunityFeed(current.content)) return reply(502);
+  return reply(200, {
+    revision: current.revision,
+    rewards: current.content.rewards,
+  });
+}
+
+async function update({ revision, draft }, token, community) {
+  const url = community ? COMMUNITY_FILE : CAMPUS_FILE;
+  const limit = community ? MAX_COMMUNITY_FILE : MAX_BODY;
+  const online = await readFile(url, limit);
+  if (online instanceof Response) return online;
+  if (online.revision !== revision) return reply(409);
+  const current = online.content;
+  let next = draft;
+  if (community) {
+    if (!validCommunityFeed(current)) return reply(502);
+    if (current.links.some((link) => link.id === draft.id)) return reply(422);
+    const rewards = current.rewards;
+    const index = rewards.findIndex((offer) => offer.id === draft.id);
+    if (draft.offer === null) {
+      if (index === -1) return reply(200, "unchanged");
+      rewards.splice(index, 1);
+    } else if (index === -1) {
+      if (rewards.length >= 200) return reply(422);
+      rewards.push(draft.offer);
+    } else {
+      const old = rewards[index];
+      if (Object.keys(old).every((field) => old[field] === draft.offer[field]))
+        return reply(200, "unchanged");
+      rewards[index] = draft.offer;
+    }
+    next = current;
+  } else if (
     (exactFields(current, fields) ||
       exactFields(current, [...fields, "client"])) &&
     JSON.stringify(draft.client) === JSON.stringify(current.client) &&
@@ -273,15 +431,17 @@ async function update({ revision, draft }, token) {
   ) {
     return reply(200, "unchanged");
   }
-  const content = JSON.stringify(draft, null, 2) + "\n";
-  if (encoder.encode(content).length > MAX_BODY) return reply(422);
-  const saved = await fetch(FILE, {
+  const content = JSON.stringify(next, null, 2) + "\n";
+  if (encoder.encode(content).length > limit) return reply(422);
+  const saved = await fetch(url, {
     method: "PUT",
     redirect: "manual",
     headers: { "Content-Type": "application/json", "PRIVATE-TOKEN": token },
     body: JSON.stringify({
       branch: "main",
-      commit_message: "chore: publish campus server configuration",
+      commit_message: community
+        ? "chore: update community rewards"
+        : "chore: publish campus server configuration",
       last_commit_id: revision,
       content,
     }),
@@ -295,12 +455,19 @@ const publisher = {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
-      if (url.pathname !== "/publish" || url.search) return reply(404);
-      if (request.method !== "POST") return reply(405);
-      if (request.headers.get("content-type") !== "application/json")
+      const community = url.pathname === "/publish/community";
+      const reading = community && request.method === "GET";
+      if ((!community && url.pathname !== "/publish") || url.search)
+        return reply(404);
+      if (!reading && request.method !== "POST") return reply(405);
+      if (
+        !reading &&
+        request.headers.get("content-type") !== "application/json"
+      )
         return reply(415);
       if (!env.GITLAB_TOKEN) return reply(503);
       if (!env.PUBLISHER_IDS) return reply(403);
+      if (reading) return await retrieveRewards();
       const bytes = await readBody(request);
       if (!bytes) return reply(413);
       if (!(await authorized(request.headers, bytes, env.PUBLISHER_IDS)))
@@ -319,11 +486,13 @@ const publisher = {
           "issuedAt",
           "draft",
         ]) ||
-        body.scope !== "saumcl-campus-publish-v1" ||
+        body.scope !==
+          (community
+            ? "saumcl-community-publish-v1"
+            : "saumcl-campus-publish-v1") ||
         body.projectId !== PROJECT ||
-        typeof body.revision !== "string" ||
-        !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(body.revision) ||
-        !validDraft(body.draft)
+        !validRevision(body.revision) ||
+        !(community ? validRewardChange(body.draft) : validDraft(body.draft))
       )
         return reply(422);
       if (
@@ -331,7 +500,7 @@ const publisher = {
         Math.abs(Math.floor(Date.now() / 1000) - body.issuedAt) > 120
       )
         return reply(412);
-      return await update(body, env.GITLAB_TOKEN);
+      return await update(body, env.GITLAB_TOKEN, community);
     } catch {
       // Never return GitLab diagnostics, credentials or request bodies to a client.
       return reply(502);

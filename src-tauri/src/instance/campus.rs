@@ -312,7 +312,41 @@ fn extra_mod_download(cache: &Path, item: &CampusMod) -> Result<Option<DownloadP
     dest: path,
     filename: Some(item.file_name.clone()),
     sha1: Some(hash),
+    sha256: None,
   }))
+}
+
+pub(crate) fn check_extra_mod_targets(mods: &Path, additions: &[CampusMod]) -> Result<(), String> {
+  let mut names = std::collections::HashSet::new();
+  match std::fs::read_dir(mods) {
+    Ok(entries) => {
+      for entry in entries {
+        let entry = entry.map_err(|_| "PACK_READ_FAILED")?;
+        names.insert(entry.file_name().to_string_lossy().to_lowercase());
+      }
+    }
+    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+    Err(_) => return Err("EXTRA_MOD_CONFLICT".into()),
+  }
+  if additions
+    .iter()
+    .any(|item| !safe_component(&item.file_name) || !names.insert(item.file_name.to_lowercase()))
+  {
+    return Err("EXTRA_MOD_CONFLICT".into());
+  }
+  Ok(())
+}
+
+pub(crate) fn copy_extra_mod(source: &Path, target: &Path, hash: String) -> Result<(), String> {
+  let mut input = std::fs::File::open(source).map_err(|_| "EXTRA_MOD_FAILED")?;
+  let mut output = std::fs::File::options()
+    .create_new(true)
+    .write(true)
+    .open(target)
+    .map_err(|_| "EXTRA_MOD_CONFLICT")?;
+  std::io::copy(&mut input, &mut output).map_err(|_| "PACK_WRITE_FAILED")?;
+  drop(output);
+  validate_sha1(target.to_path_buf(), hash).map_err(|_| "EXTRA_MOD_FAILED".into())
 }
 
 async fn install_extra_mods(
@@ -326,6 +360,7 @@ async fn install_extra_mods(
   }
   status(app, "extraMods", 0, None);
   let mods = root.join("mods");
+  check_extra_mod_targets(&mods, profile.extra_mods())?;
   tokio::fs::create_dir_all(&mods)
     .await
     .map_err(|_| "PACK_WRITE_FAILED")?;
@@ -333,9 +368,6 @@ async fn install_extra_mods(
   let mut tasks = Vec::new();
   for item in profile.extra_mods() {
     check_cancelled(app)?;
-    if !safe_component(&item.file_name) || mods.join(&item.file_name).exists() {
-      return Err("EXTRA_MOD_CONFLICT".into());
-    }
     let (folder, item) = (cache.clone(), item.clone());
     if let Some(download) =
       tauri::async_runtime::spawn_blocking(move || extra_mod_download(&folder, &item))
@@ -357,19 +389,9 @@ async fn install_extra_mods(
     let hash = item.sha1.to_ascii_lowercase();
     let source = cache.join(format!("{hash}.jar"));
     let target = mods.join(&item.file_name);
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-      let mut input = std::fs::File::open(source).map_err(|_| "EXTRA_MOD_FAILED")?;
-      let mut output = std::fs::File::options()
-        .create_new(true)
-        .write(true)
-        .open(&target)
-        .map_err(|_| "EXTRA_MOD_CONFLICT")?;
-      std::io::copy(&mut input, &mut output).map_err(|_| "PACK_WRITE_FAILED")?;
-      drop(output);
-      validate_sha1(target, hash).map_err(|_| "EXTRA_MOD_FAILED".into())
-    })
-    .await
-    .map_err(|_| "EXTRA_MOD_FAILED")??;
+    tauri::async_runtime::spawn_blocking(move || copy_extra_mod(&source, &target, hash))
+      .await
+      .map_err(|_| "EXTRA_MOD_FAILED")??;
   }
   Ok(())
 }

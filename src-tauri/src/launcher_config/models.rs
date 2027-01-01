@@ -441,9 +441,12 @@ impl Storage for LauncherConfig {
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum LauncherConfigError {
   FetchError,
+  UpdateChecksumUnavailable,
+  UpdateChecksumMismatch,
   InvalidCode,
   CodeExpired,
   VersionMismatch,
+  InvalidImportSettings,
   GameDirAlreadyAdded,
   GameDirNotExist,
   JavaExecInvalid,

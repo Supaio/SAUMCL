@@ -13,6 +13,8 @@ use crate::launcher_config::models::{BuildType, LauncherConfig, LauncherConfigEr
 use crate::tasks::PTaskParam;
 use crate::tasks::commands::schedule_progressive_task_group;
 use crate::tasks::download::DownloadParam;
+#[cfg(target_os = "windows")]
+use crate::utils::fs::calculate_sha256;
 
 const UPDATE_FEED_SOURCES: &[&[&str]] = &[
   &[
@@ -84,22 +86,80 @@ fn release_asset<'a>(
     (name == Some(legacy_name.as_str()) || portable_name.is_some_and(|value| name == Some(value)))
       && asset.get("state").and_then(Value::as_str) == Some("uploaded")
       && asset.get("size").and_then(Value::as_u64).unwrap_or(0) > 0
-      && url.is_some_and(|url| {
-        url.scheme() == "https"
-          && url.username().is_empty()
-          && url.password().is_none()
-          && match url.host_str() {
-            Some("github.com") => url.path().starts_with("/Supaio/SAUMCL/releases/download/"),
-            Some("gitlab.com") => {
-              url
-                .path()
-                .starts_with("/api/v4/projects/88266251/packages/generic/saumcl/")
-                || url.path().starts_with("/Supaio/saumcl/-/releases/")
-            }
-            _ => false,
-          }
-      })
+      && url.is_some_and(|url| official_asset_url(&url))
   })
+}
+
+fn official_asset_url(url: &url::Url) -> bool {
+  url.scheme() == "https"
+    && url.username().is_empty()
+    && url.password().is_none()
+    && url.port().is_none()
+    && match url.host_str() {
+      Some("github.com") => url.path().starts_with("/Supaio/SAUMCL/releases/download/"),
+      Some("gitlab.com") => {
+        url
+          .path()
+          .starts_with("/api/v4/projects/88266251/packages/generic/saumcl/")
+          || url.path().starts_with("/Supaio/saumcl/-/releases/")
+      }
+      _ => false,
+    }
+}
+
+fn valid_sha256(value: &str) -> bool {
+  value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn manifest_hash(manifest: &str, filename: &str) -> Option<String> {
+  let mut matches = manifest.lines().filter_map(|line| {
+    let (hash, name) = line.split_once(char::is_whitespace)?;
+    let name = name.trim_start().trim_start_matches('*');
+    (name == filename && valid_sha256(hash)).then(|| hash.to_ascii_lowercase())
+  });
+  let hash = matches.next()?;
+  matches.next().is_none().then_some(hash)
+}
+
+async fn release_sha256(
+  client: &reqwest::Client,
+  asset: &Value,
+  url: &url::Url,
+  filename: &str,
+) -> Option<String> {
+  if let Some(hash) = asset["digest"]
+    .as_str()
+    .and_then(|digest| digest.strip_prefix("sha256:"))
+    .filter(|hash| valid_sha256(hash))
+  {
+    return Some(hash.to_ascii_lowercase());
+  }
+  let manifest = url.join("SHA256SUMS.txt").ok()?;
+  if !official_asset_url(&manifest) {
+    return None;
+  }
+  let mut response = client
+    .get(manifest)
+    .header("User-Agent", "SAUMCL")
+    .timeout(Duration::from_secs(10))
+    .send()
+    .await
+    .ok()?
+    .error_for_status()
+    .ok()?;
+  let mut data = Vec::new();
+  while let Some(bytes) = response.chunk().await.ok()? {
+    if data.len() + bytes.len() > 64 * 1024 {
+      return None;
+    }
+    data.extend_from_slice(&bytes);
+  }
+  manifest_hash(
+    std::str::from_utf8(&data)
+      .ok()?
+      .trim_start_matches('\u{feff}'),
+    filename,
+  )
 }
 
 fn select_release<'a>(
@@ -262,7 +322,7 @@ pub async fn download_target_version(
 
   let wanted = semver::Version::parse(&version).map_err(|_| LauncherConfigError::FetchError)?;
   let releases = fetch_releases(&client).await?;
-  let candidates: Vec<url::Url> = releases
+  let candidates: Vec<(&Value, url::Url)> = releases
     .as_array()
     .unwrap()
     .iter()
@@ -270,17 +330,50 @@ pub async fn download_target_version(
     .filter(|release| release_version(release).as_ref() == Some(&wanted))
     .filter_map(|release| release_asset(release, &wanted, &os, &arch, is_portable))
     .filter(|asset| asset["name"].as_str() == Some(fname.as_str()))
-    .filter_map(|asset| url::Url::parse(asset["browser_download_url"].as_str()?).ok())
+    .filter_map(|asset| {
+      Some((
+        asset,
+        url::Url::parse(asset["browser_download_url"].as_str()?).ok()?,
+      ))
+    })
     .collect();
-  let url = available_download_url(&client, &candidates).await?;
+  let (url, dest, sha256) = if os == "windows" {
+    let mut verified = None;
+    for (asset, url) in candidates {
+      if let Some(hash) = release_sha256(&client, asset, &url, &fname).await
+        && available_download_url(&client, std::slice::from_ref(&url))
+          .await
+          .is_ok()
+      {
+        verified = Some((url, hash));
+        break;
+      }
+    }
+    let (url, hash) = verified.ok_or(LauncherConfigError::UpdateChecksumUnavailable)?;
+    let dest = download_cache_dir
+      .join("launcher-updates")
+      .join(wanted.to_string())
+      .join(&fname);
+    fs::create_dir_all(dest.parent().unwrap())?;
+    fs::write(dest.with_extension("sha256"), &hash)?;
+    (url, dest, Some(hash))
+  } else {
+    let urls = candidates
+      .into_iter()
+      .map(|(_, url)| url)
+      .collect::<Vec<_>>();
+    let url = available_download_url(&client, &urls).await?;
+    (url, download_cache_dir.join(&fname), None)
+  };
   schedule_progressive_task_group(
     app.clone(),
-    format!("launcher-update?{}", fname),
+    format!("launcher-update?{fname}&{wanted}"),
     vec![PTaskParam::Download(DownloadParam {
       src: url,
-      dest: download_cache_dir.join(&fname),
+      dest,
       filename: Some(fname),
       sha1: None,
+      sha256,
     })],
     true,
   )
@@ -292,28 +385,47 @@ pub async fn download_target_version(
 pub async fn install_update_windows(
   app: &AppHandle,
   downloaded_filename: String,
+  version: Option<String>,
   restart: bool,
 ) -> SJMCLResult<()> {
   use std::os::windows::process::CommandExt;
 
   let config_binding = app.state::<Mutex<LauncherConfig>>();
-  let (old_version, downloaded_path, new_version, is_portable) = {
+  let (old_version, cache_dir, arch, is_portable) = {
     let config_state = config_binding.lock()?;
     (
       config_state.basic_info.launcher_version.clone(),
-      config_state
-        .download
-        .cache
-        .directory
-        .join(&downloaded_filename),
-      downloaded_filename
-        .split('_')
-        .nth(1)
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| config_state.basic_info.launcher_version.clone()),
+      config_state.download.cache.directory.clone(),
+      config_state.basic_info.arch.clone(),
       config_state.basic_info.is_portable,
     )
   };
+  let new_version = version
+    .and_then(|version| semver::Version::parse(&version).ok())
+    .filter(|version| semver::Version::parse(&old_version).is_ok_and(|old| version > &old))
+    .ok_or(LauncherConfigError::UpdateChecksumUnavailable)?
+    .to_string();
+  let expected_name = build_resource_filename(&new_version, "windows", &arch, is_portable);
+  if downloaded_filename != expected_name
+    && !(is_portable && arch == "x86_64" && downloaded_filename == "SAUMCL.exe")
+  {
+    return Err(LauncherConfigError::UpdateChecksumUnavailable.into());
+  }
+  let downloaded_path = cache_dir
+    .join("launcher-updates")
+    .join(&new_version)
+    .join(downloaded_filename);
+  let hash = fs::read_to_string(downloaded_path.with_extension("sha256"))
+    .ok()
+    .filter(|hash| valid_sha256(hash))
+    .ok_or(LauncherConfigError::UpdateChecksumUnavailable)?;
+  let path_for_check = downloaded_path.clone();
+  let actual_hash = tauri::async_runtime::spawn_blocking(move || calculate_sha256(&path_for_check))
+    .await
+    .map_err(|error| SJMCLError(error.to_string()))??;
+  if !actual_hash.eq_ignore_ascii_case(&hash) {
+    return Err(LauncherConfigError::UpdateChecksumMismatch.into());
+  }
   let cur_exe = std::env::current_exe()?;
 
   if is_portable {
@@ -336,34 +448,7 @@ pub async fn install_update_windows(
     let script_path = app
       .path()
       .resolve::<PathBuf>("update.ps1".into(), BaseDirectory::AppCache)?;
-    let script_content = r#"param(
-  [string]$ProcessId,
-  [string]$Downloaded,
-  [string]$Target,
-  [string]$OldExe,
-  [string]$Restart
-)
-
-try {
-  while (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) {
-    Start-Sleep -Milliseconds 200
-  }
-
-  if (Test-Path -LiteralPath $Target) { Remove-Item -LiteralPath $Target -Force -ErrorAction SilentlyContinue }
-  if (Test-Path -LiteralPath $OldExe) { Remove-Item -LiteralPath $OldExe -Force -ErrorAction SilentlyContinue }
-
-  Move-Item -LiteralPath $Downloaded -Destination $Target -Force
-
-  if ($Restart -eq '1') {
-    Start-Process -FilePath $Target
-  }
-} catch {
-  Write-Error $_.Exception.Message
-  exit 1
-}
-"#;
-
-    fs::write(&script_path, script_content.as_bytes())?;
+    fs::write(&script_path, include_bytes!("portable-update.ps1"))?;
     let _ = Command::new("powershell.exe")
       .arg("-NoProfile")
       .arg("-ExecutionPolicy")
@@ -375,6 +460,7 @@ try {
       .arg(&target)
       .arg(&cur_exe)
       .arg(restart_flag)
+      .arg(&hash)
       .creation_flags(0x08000000)
       .spawn()?;
 
@@ -498,6 +584,22 @@ rm -rf "$TMPDIR" || true
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn release_checksums_must_match_the_exact_filename_and_be_unambiguous() {
+    let hash = "a".repeat(64);
+    let manifest = format!("{hash}  SAUMCL\n{hash} *SAUMCL.exe\n");
+    assert_eq!(super::manifest_hash(&manifest, "SAUMCL.exe"), Some(hash));
+    assert_eq!(super::manifest_hash(&manifest, "other.exe"), None);
+    assert_eq!(
+      super::manifest_hash("12345  SAUMCL.exe", "SAUMCL.exe"),
+      None
+    );
+    assert_eq!(
+      super::manifest_hash(&manifest.repeat(2), "SAUMCL.exe"),
+      None
+    );
+  }
+
   use serde_json::{Value, json};
   use std::io::{Read, Write};
   use std::net::TcpListener;

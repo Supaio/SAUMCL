@@ -2,19 +2,9 @@ name: Security audit
 
 on:
   schedule:
-    # First day of each month at 00:00 UTC
-    - cron: "0 0 1 * *"
+    # The 1st and 16th of each month at 08:17 China Standard Time.
+    - cron: "17 0 1,16 * *"
   workflow_dispatch:
-  push:
-    branches: ['**']
-    paths:
-      - '**/Cargo.toml'
-      - '**/Cargo.lock'
-      - '.cargo/audit.toml'
-      - '.github/workflows/audit.yml'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
 
 jobs:
   frontend:
@@ -32,11 +22,7 @@ jobs:
         with:
           version: 10.26.1
           run_install: false
-      - name: Audit production dependencies
-        run: pnpm audit --prod --registry=https://registry.npmjs.org
-      # braces has no patched release; retain the development-tooling report.
       - name: Audit all dependencies including development tools
-        continue-on-error: true
         run: pnpm audit --registry=https://registry.npmjs.org
 
   audit:

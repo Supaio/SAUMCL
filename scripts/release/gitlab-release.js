@@ -68,6 +68,7 @@ function buildGitlabFeed(version, notes, manifests, commit, publishedAt) {
           state: "uploaded",
           size: file.size,
           browser_download_url: file.url,
+          digest: `sha256:${file.sha256}`,
         };
       }),
     },

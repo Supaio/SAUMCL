@@ -241,7 +241,7 @@ impl CurseForgeManifest {
       .collect()
   }
 
-  fn copy_overrides(&self, file: &File, destination: &Path) -> SJMCLResult<()> {
+  pub(crate) fn copy_overrides(&self, file: &File, destination: &Path) -> SJMCLResult<()> {
     let Some(directory) = self
       .overrides
       .as_deref()

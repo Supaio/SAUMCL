@@ -85,9 +85,10 @@ impl IndexedFile {
       return None;
     }
     let url = published_file_url(&self.url?, id.1)?;
+    let folder = self.path.strip_prefix("./").unwrap_or(&self.path);
     let file = DownloadFile {
       id,
-      folder: self.path.trim_end_matches('/').to_owned(),
+      folder: folder.trim_end_matches('/').to_owned(),
       name: self.name,
       sha1: self.sha1?.to_ascii_lowercase(),
       size: u64::try_from(self.size?).ok()?,
@@ -370,6 +371,7 @@ pub async fn download_files(
         dest: cache_path,
         filename: Some(file.name.clone()),
         sha1: Some(file.sha1.clone()),
+        sha256: None,
       }));
     }
   }
@@ -481,6 +483,22 @@ mod tests {
       "sha1": "b".repeat(40), "url": url,
     }))
     .unwrap()
+  }
+
+  #[test]
+  fn plans_downloads_for_both_mods_folder_spellings() {
+    let url = "https://edge.forgecdn.net/files/9368/438/example.jar";
+    let required = HashSet::from([(1, 9368438)]);
+    for folder in ["mods/", "./mods/"] {
+      let entry = indexed_file(1, 9368438, folder, Some(url));
+      let downloads = plan_downloads(vec![entry], &required).unwrap();
+      assert_eq!(downloads.len(), 1, "{folder}");
+      assert_eq!(downloads[0].0.folder, "mods");
+    }
+    for folder in ["./../mods/", "/mods/", "./mods/nested/"] {
+      let entry = indexed_file(1, 9368438, folder, Some(url));
+      assert!(plan_downloads(vec![entry], &required).unwrap().is_empty());
+    }
   }
 
   #[test]

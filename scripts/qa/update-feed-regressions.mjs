@@ -30,6 +30,14 @@ test("published feed keeps the Windows and Linux downloads and release notes", (
   );
 });
 
+test("published feeds retain a verified asset digest for the updater", () => {
+  const entry = release(1);
+  entry.assets[0].digest = `sha256:${"b".repeat(64)}`;
+  const [feed] = buildUpdateFeed([entry]);
+  assert.equal(feed.assets[0].digest, entry.assets[0].digest);
+  assert.equal(feed.assets[1].digest, undefined);
+});
+
 test("unrelated drafts stay private when preparing a release", () => {
   const publishing = release(2, true);
   publishing.body = "Publishing notes";

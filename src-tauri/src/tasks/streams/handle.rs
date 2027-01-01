@@ -33,9 +33,18 @@ where
     }
   }
 
+  fn save(&self) {
+    if let Err(error) = self.desc.save(&self.path) {
+      log::warn!(
+        "Could not save download progress for task {}: {error}",
+        self.desc.task_id
+      );
+    }
+  }
+
   pub fn mark_stopped(&mut self) {
     self.desc.stop();
-    self.desc.save(&self.path).unwrap();
+    self.save();
     self
       .reporter
       .report_stopped(self.desc.task_id, self.desc.task_group.as_deref());
@@ -43,7 +52,7 @@ where
 
   pub fn mark_resumed(&mut self) {
     self.desc.resume();
-    self.desc.save(&self.path).unwrap();
+    self.save();
     self.reporter.report_started(
       self.desc.task_id,
       self.desc.task_group.as_deref(),
@@ -58,7 +67,7 @@ where
 
   pub fn mark_cancelled(&mut self) {
     self.desc.cancel();
-    self.desc.save(&self.path).unwrap();
+    self.save();
     self
       .reporter
       .report_cancelled(self.desc.task_id, self.desc.task_group.as_deref());
@@ -66,7 +75,7 @@ where
 
   pub fn mark_completed(&mut self) {
     self.desc.complete();
-    self.desc.save(&self.path).unwrap();
+    self.save();
     self
       .reporter
       .report_completion(self.desc.task_id, self.desc.task_group.as_deref());
@@ -74,7 +83,7 @@ where
 
   pub fn mark_started(&mut self) {
     self.desc.start();
-    self.desc.save(&self.path).unwrap();
+    self.save();
     self.reporter.report_started(
       self.desc.task_id,
       self.desc.task_group.as_deref(),
@@ -84,7 +93,7 @@ where
 
   pub fn mark_failed(&mut self, reason: String) {
     self.desc.fail();
-    self.desc.save(&self.path).unwrap();
+    self.save();
     self
       .reporter
       .report_failed(self.desc.task_id, self.desc.task_group.as_deref(), reason);
@@ -99,17 +108,14 @@ where
   }
 
   pub fn set_total(&mut self, total: i64) {
-    if total > self.desc.total {
-      self.desc.total = total;
-      self.desc.save(&self.path).unwrap();
-      self.reporter.set_total(total);
-    }
+    self.desc.total = total;
+    self.reporter.set_total(total);
   }
 
   pub fn report_progress(&mut self, cx: &mut Context<'_>, incr: i64) {
     self.desc.increment_progress(incr);
     if self.interval.poll_tick(cx).is_ready() {
-      self.desc.save(&self.path).unwrap();
+      self.save();
       self.reporter.report_progress(
         self.desc.task_id,
         self.desc.task_group.as_deref(),

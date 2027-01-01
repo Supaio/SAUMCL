@@ -16,11 +16,12 @@ function buildUpdateFeed(releases, publishingReleaseId) {
             asset.state === "uploaded" &&
             asset.size > 0
         )
-        .map(({ name, state, size, browser_download_url }) => ({
+        .map(({ name, state, size, browser_download_url, digest }) => ({
           name,
           state,
           size,
           browser_download_url,
+          ...(digest && { digest }),
         })),
     }))
     .filter((release) => release.assets.length > 0);

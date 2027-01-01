@@ -119,6 +119,10 @@ fn safe_relative_path(path: &str) -> bool {
 }
 
 pub fn validate_archive(path: &Path) -> Result<(), String> {
+  validated_archive_size(path).map(|_| ())
+}
+
+pub(crate) fn validated_archive_size(path: &Path) -> Result<u64, String> {
   let mut archive = zip::ZipArchive::new(File::open(path).map_err(|_| "PACK_READ_FAILED")?)
     .map_err(|_| "PACK_FORMAT_UNSUPPORTED")?;
   if archive.len() > 100_000 {
@@ -179,7 +183,7 @@ pub fn validate_archive(path: &Path) -> Result<(), String> {
       }
     }
   }
-  Ok(())
+  Ok(total_size)
 }
 
 // Inspect only client-side mods. Never extract an archive just to build its list.

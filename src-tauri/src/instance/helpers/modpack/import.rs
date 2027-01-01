@@ -22,7 +22,7 @@ pub trait ModpackManifest {
     Self: Sized;
   fn get_client_version(&self) -> SJMCLResult<String>;
   fn get_mod_loader_type_version(&self) -> SJMCLResult<(ModLoaderType, String)>;
-  async fn get_meta_info(&self, app: &AppHandle) -> SJMCLResult<ModpackMetaInfo>;
+  fn get_meta_info(&self) -> SJMCLResult<ModpackMetaInfo>;
   async fn get_download_params(
     &self,
     app: &AppHandle,
@@ -78,10 +78,10 @@ pub struct ModpackMetaInfo {
 }
 
 impl ModpackMetaInfo {
-  pub async fn from_archive(app: &AppHandle, file: &File) -> SJMCLResult<Self> {
+  pub fn inspect_archive(file: &File) -> SJMCLResult<Self> {
     for parser in get_parsers() {
       if let Ok(manifest) = parser(file) {
-        return manifest.get_meta_info(app).await;
+        return manifest.get_meta_info();
       }
     }
 
@@ -89,6 +89,18 @@ impl ModpackMetaInfo {
       return manifest.meta_info();
     }
     Err(InstanceError::ModpackManifestParseError.into())
+  }
+
+  pub async fn from_archive(app: &AppHandle, file: &File) -> SJMCLResult<Self> {
+    let mut metadata = Self::inspect_archive(file)?;
+    if metadata.modpack_source != OtherResourceSource::CurseForge
+      && let Some(loader) = metadata.mod_loader.as_mut()
+    {
+      *loader = loader
+        .with_branch(app, metadata.client_version.clone())
+        .await?;
+    }
+    Ok(metadata)
   }
 }
 

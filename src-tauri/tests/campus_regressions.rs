@@ -17,13 +17,25 @@ mod instance {
 mod hosting;
 
 use campus_plan::*;
-use hosting::{PreviewStep, simulate};
+use hosting::{HostingReport, InstallationReport, PreviewStep};
 use maintenance::storage::{CampusClient, CampusDraft, CampusLoader, CampusMod, CampusRoundState};
 use sha1::{Digest, Sha1};
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
+
+fn simulate(
+  cache: &Path,
+  account: uuid::Uuid,
+  draft: CampusDraft,
+  step: PreviewStep,
+  free: u64,
+) -> Result<HostingReport, String> {
+  hosting::simulate(cache, account, draft, step, free, |_, _, _| {
+    Ok(InstallationReport::default())
+  })
+}
 
 struct TestDirectory(PathBuf);
 impl TestDirectory {

@@ -13,20 +13,31 @@ struct RemoteFile {
   content: String,
 }
 
+fn valid_revision(revision: &str) -> bool {
+  matches!(revision.len(), 40 | 64) && revision.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
 pub(super) async fn read_file(client: &Client, url: &str) -> Result<PublishedDraft, PublishError> {
+  read_file_at(client, url, "main").await
+}
+
+async fn read_file_at(
+  client: &Client,
+  url: &str,
+  revision: &str,
+) -> Result<PublishedDraft, PublishError> {
   let response = send(
     client
       .get(url)
       .header("Cache-Control", "no-cache")
-      .query(&[("ref", "main")]),
+      .query(&[("ref", revision)]),
   )
   .await?;
   let file: RemoteFile = response
     .json()
     .await
     .map_err(|_| PublishError::Unavailable)?;
-  if !matches!(file.last_commit_id.len(), 40 | 64)
-    || !file.last_commit_id.bytes().all(|b| b.is_ascii_hexdigit())
+  if !valid_revision(&file.last_commit_id)
     || file.encoding != "base64"
     || file.content.len() > 96 * 1024
   {
@@ -45,4 +56,37 @@ pub(super) async fn read_file(client: &Client, url: &str) -> Result<PublishedDra
     revision: file.last_commit_id,
     profile,
   })
+}
+
+pub(super) async fn read_previous_file(
+  client: &Client,
+  commits_url: &str,
+  file_url: &str,
+) -> Result<Option<PublishedDraft>, PublishError> {
+  #[derive(Deserialize)]
+  struct Commit {
+    id: String,
+  }
+
+  let commits: Vec<Commit> = send(
+    client
+      .get(commits_url)
+      .header("Cache-Control", "no-cache")
+      .query(&[
+        ("ref_name", "main"),
+        ("path", "public/campus-server.json"),
+        ("per_page", "2"),
+      ]),
+  )
+  .await?
+  .json()
+  .await
+  .map_err(|_| PublishError::Unavailable)?;
+  let Some(previous) = commits.get(1) else {
+    return Ok(None);
+  };
+  if !valid_revision(&previous.id) {
+    return Err(PublishError::Unavailable);
+  }
+  read_file_at(client, file_url, &previous.id).await.map(Some)
 }

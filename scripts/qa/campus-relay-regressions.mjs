@@ -45,8 +45,14 @@ function request(data, changed, path = relayUrl) {
   });
 }
 
-function fakeRepository(t, writeStatus = 200, getStatus = 200) {
-  let current = profile;
+function fakeRepository(
+  t,
+  writeStatus = 200,
+  getStatus = 200,
+  file = api,
+  initial = profile
+) {
+  let current = structuredClone(initial);
   let last = revision;
   const seen = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -54,7 +60,7 @@ function fakeRepository(t, writeStatus = 200, getStatus = 200) {
     const headers = new Headers(init.headers);
     assert.ok(!headers.has("x-saumcl-signature"));
     if (init.method !== "PUT") {
-      assert.equal(url, api + "?ref=main");
+      assert.equal(url, file + "?ref=main");
       assert.ok(!headers.has("private-token"));
       seen.push("get");
       return Response.json(
@@ -66,7 +72,7 @@ function fakeRepository(t, writeStatus = 200, getStatus = 200) {
         { status: getStatus }
       );
     }
-    assert.equal(url, api);
+    assert.equal(url, file);
     assert.ok(headers.get("private-token") === env.GITLAB_TOKEN);
     const body = JSON.parse(init.body);
     assert.equal(body.branch, "main");
@@ -90,6 +96,101 @@ function fakeRepository(t, writeStatus = 200, getStatus = 200) {
     },
   };
 }
+
+const communityFile = api.replace("campus-server.json", "community.json");
+const communityUrl = relayUrl + "/community";
+const community = JSON.parse(
+  readFileSync(new URL("../../public/community.json", import.meta.url))
+);
+const reward = {
+  id: "qa-reward",
+  title: "Test cape",
+  description: "Complete the in-game event.",
+  kind: "cape",
+  edition: "both",
+  sourceUrl: "https://www.minecraft.net/en-us/article/qa-reward",
+  claimUrl: "https://www.minecraft.net/en-us/article/qa-reward",
+  startsAt: "2026-12-27T02:00:00+08:00",
+  earnUntil: "2027-01-03T15:59:00+08:00",
+  redeemUntil: null,
+  requiresCode: false,
+  noEndDate: false,
+};
+
+function rewardPublication(offer, rev = revision) {
+  return {
+    ...payload({ id: reward.id, offer }),
+    scope: "saumcl-community-publish-v1",
+    revision: rev,
+  };
+}
+
+test("publish and withdraw the selected reward without replacing other rewards or links", async (t) => {
+  const other = { ...reward, id: "another-reward", title: "Other cape" };
+  const initial = { ...community, rewards: [other] };
+  const repo = fakeRepository(t, 200, 200, communityFile, initial);
+  const read = () => relay.fetch(new Request(communityUrl), env);
+  const write = (data) => relay.fetch(request(data, null, communityUrl), env);
+
+  assert.deepEqual(await (await read()).json(), { revision, rewards: [other] });
+  assert.equal(
+    await (await write(rewardPublication(reward))).json(),
+    "updated"
+  );
+  assert.deepEqual(repo.profile, { ...initial, rewards: [other, reward] });
+  const online = await (await read()).json();
+  assert.deepEqual(online.rewards, [other, reward]);
+  assert.equal(
+    await (await write(rewardPublication(reward, online.revision))).json(),
+    "unchanged"
+  );
+  assert.equal((await write(rewardPublication(null))).status, 409);
+  assert.deepEqual(repo.profile.rewards, [other, reward]);
+  assert.equal(
+    await (await write(rewardPublication(null, online.revision))).json(),
+    "updated"
+  );
+  assert.deepEqual(repo.profile, initial);
+  assert.equal(repo.seen.filter((operation) => operation === "put").length, 2);
+});
+
+test("invalid, unauthorized and failed reward updates preserve the public file", async (t) => {
+  const repo = fakeRepository(t, 403, 200, communityFile, community);
+  const data = rewardPublication(reward);
+  for (const [url, settings, body, expected] of [
+    [relayUrl, env, data, 422],
+    [communityUrl, { ...env, PUBLISHER_IDS: "b".repeat(64) }, data, 403],
+    [
+      communityUrl,
+      env,
+      rewardPublication({ ...reward, reviewedAt: null }),
+      422,
+    ],
+    [
+      communityUrl,
+      env,
+      rewardPublication({ ...reward, earnUntil: "2027-02-30" }),
+      422,
+    ],
+    [
+      communityUrl,
+      env,
+      rewardPublication({ ...reward, claimUrl: "file:///test" }),
+      422,
+    ],
+  ]) {
+    assert.equal(
+      (await relay.fetch(request(body, null, url), settings)).status,
+      expected
+    );
+  }
+  assert.deepEqual(repo.seen, []);
+  assert.equal(
+    (await relay.fetch(request(data, null, communityUrl), env)).status,
+    502
+  );
+  assert.deepEqual(repo.profile, community);
+});
 
 test("pinned public packs round-trip while local files and malformed additions never reach GitLab", async (t) => {
   const repo = fakeRepository(t);

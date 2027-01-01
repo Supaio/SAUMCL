@@ -490,7 +490,7 @@
       "unpublished": "未发布",
       "check": "检查文件",
       "upload": "模拟托管",
-      "download": "模拟玩家预下载",
+      "download": "演练安装",
       "restage": "重新模拟托管",
       "retry": "重试",
       "repeat": "重新检查",
@@ -498,15 +498,18 @@
       "configId": "模拟配置",
       "reused": "已复用",
       "external": "仅验证本地文件，已跳过 {{total}} 个在线资源。",
+      "assembled": "已解包 {{bundled}} 个文件，装入 {{added}} 个本地追加模组。",
+      "additionsOnly": "已装入 {{added}} 个本地追加模组。",
+      "pendingFiles": "还有 {{total}} 个文件待联网获取。",
       "running": {
         "check": "正在检查",
         "upload": "正在模拟托管",
-        "download": "正在校验副本"
+        "download": "正在解包与校验"
       },
       "done": {
         "check": "文件与可用空间检查通过",
         "upload": "已生成本地模拟配置",
-        "download": "预下载副本校验通过"
+        "download": "本地安装演练通过"
       }
     },
     "sources": {
@@ -2128,14 +2131,14 @@
     }
   },
   "MaintenanceCommunity": {
+    "archive": "归档活动",
+    "archives": "已归档（{{count}}）",
+    "archived": "活动已归档",
+    "restore": "取消归档",
+    "restored": "活动已恢复",
     "title": "福利审核与社群友链",
     "rewardsTab": "福利候选",
-    "collectHint": "本页打开时，每 6 小时检查一次官方新闻。新活动需手动审核。",
-    "collect": "采集官方消息",
-    "saveBeforeCollect": "请先保存更改，再重新采集",
     "addReward": "手动添加",
-    "lastCollected": "上次采集：{{date}}",
-    "never": "尚未采集",
     "inboxEmpty": "暂无待审核活动",
     "chooseReward": "选择候选活动",
     "untitled": "未命名",
@@ -2146,20 +2149,32 @@
     "dateHint": "填写日期（YYYY-MM-DD）或带时区的时间。领取与兑换的截止时间分开填写。",
     "status": {
       "pending": "待审核",
+      "reviewed": "已审核",
       "approved": "已审核 · 待发布",
+      "published": "已发布",
+      "publishedChanged": "已发布 · 草稿有改动",
       "rejected": "已忽略"
     },
     "approve": "审核通过并保存",
     "reject": "忽略并保存",
     "saved": "草稿已保存",
-    "approvedSaved": "已通过审核，尚未对外发布",
+    "publish": "发布给玩家",
+    "publishConfirm": "将向玩家发布「{{title}}」。",
+    "withdraw": "撤回活动",
+    "withdrawConfirm": "「{{title}}」将在玩家刷新后下架。",
+    "published": "已发布，玩家刷新后可见",
+    "withdrawn": "活动已撤回",
+    "unchanged": "线上活动已是最新状态",
+    "publishFailed": "活动更新失败",
+    "invalidPublication": "请核对活动内容和线上清单后重试。",
+    "refreshPublished": "刷新发布状态",
+    "onlineUnavailable": "无法读取发布状态，请重试或联系 Supaio。",
     "rejectedSaved": "已忽略此消息",
     "previewApplied": "已开启社群预览",
     "previewCleared": "已恢复公开清单",
     "exported": "已导出公开清单",
     "clearPreview": "退出社群预览",
     "export": "导出公开清单",
-    "exportHint": "仅导出已审核活动和已启用友链。导出后不会自动发布。",
     "linksHint": "大学名称以英文缩写开头，按缩写排序。QQ群可只填群号。",
     "addLink": "添加友链",
     "linkKind": "卡片类型",
@@ -2192,6 +2207,10 @@
     "save": "保存草稿",
     "saveAndPreview": "保存并预览",
     "publishing": {
+      "previous": "查看上一版",
+      "previousRevision": "上一版配置",
+      "noPrevious": "没有上一版校服配置",
+      "previousMatches": "上一版配置与草稿一致",
       "title": "发布给玩家",
       "channel": "校服发布",
       "project": "川泷 MC 服 · 公开配置",
@@ -2283,7 +2302,6 @@
       "INVALID_DRAFT": "请检查文字长度和地址。服务器地址不能有空格，下载链接须以 http:// 或 https:// 开头且不含账号密码。",
       "STORAGE_FAILED": "无法读取或写入文件，请检查所选路径和访问权限。",
       "unknown": "操作暂时无法完成，请重试。",
-      "COLLECTION_FAILED": "无法采集官方消息，已保留原有审核列表，请稍后重试。",
       "PACK_VERSION_REQUIRED": "维护人员尚未填写整合包版本。",
       "PACK_DOWNLOAD_FAILED": "整合包下载失败，请检查网络、下载代理及下载地址后重试。",
       "PACK_WRITE_FAILED": "无法保存整合包，请检查磁盘空间和写入权限。",
@@ -2301,10 +2319,11 @@
       "INVALID_CAMPUS_CONFIG": "校服配置无效，请联系维护人员检查。",
       "HOST_NOT_STAGED": "模拟配置缺失或已更改，请重新模拟托管。",
       "HOST_SPACE_UNKNOWN": "无法确认缓存盘的可用空间，请检查缓存目录。",
-      "HOST_DISK_FULL": "缓存盘空间不足，无法保存托管文件和预下载副本。",
+      "HOST_DISK_FULL": "缓存盘空间不足，请腾出空间后重试。",
       "HOST_CAPACITY": "本次模拟托管的文件总量超过 8 GiB。",
       "HOST_CLEANUP_FAILED": "无法清理临时验证目录，请检查文件占用后重试。",
-      "HOST_HASH_MISMATCH": "文件校验失败，请重新选择文件或重新模拟托管。"
+      "HOST_HASH_MISMATCH": "文件校验失败，请重新选择文件或重新模拟托管。",
+      "HOST_ASSEMBLY_FAILED": "解包失败。请检查整合包文件或重新导出。"
     },
     "applyPreview": "预览草稿",
     "previewApplied": "草稿已保存，预览已更新",
@@ -2743,7 +2762,49 @@
             "FETCH_ERROR": "与服务器通信失败",
             "INVALID_CODE": "同步码无效，请检查后重试。",
             "CODE_EXPIRED": "同步码已过期，请获取新码。",
-            "VERSION_MISMATCH": "启动器版本不匹配"
+            "VERSION_MISMATCH": "启动器版本不匹配",
+            "INVALID_IMPORT_SETTINGS": "该文件或同步码中没有可导入的设置。"
+          }
+        }
+      },
+      "exportLauncherConfigFile": {
+        "success": "设置文件已保存",
+        "error": {
+          "title": "无法保存设置文件"
+        }
+      },
+      "readLauncherConfigFile": {
+        "error": {
+          "title": "无法读取设置文件",
+          "description": {
+            "INVALID_IMPORT_SETTINGS": "该文件或同步码中没有可导入的设置。"
+          }
+        }
+      },
+      "applyLauncherConfigImport": {
+        "success": "设置已应用",
+        "error": {
+          "title": "无法应用设置",
+          "description": {
+            "INVALID_IMPORT_SETTINGS": "该文件或同步码中没有可导入的设置。"
+          }
+        }
+      },
+      "downloadLauncherUpdate": {
+        "error": {
+          "title": "无法下载更新",
+          "description": {
+            "UPDATE_CHECKSUM_UNAVAILABLE": "无法获取更新文件的校验值。请稍后重试。",
+            "UPDATE_CHECKSUM_MISMATCH": "更新文件校验失败，请重新下载。"
+          }
+        }
+      },
+      "installLauncherUpdate": {
+        "error": {
+          "title": "无法安装更新",
+          "description": {
+            "UPDATE_CHECKSUM_UNAVAILABLE": "无法获取更新文件的校验值。请稍后重试。",
+            "UPDATE_CHECKSUM_MISMATCH": "更新文件校验失败，请重新下载。"
           }
         }
       },
@@ -3629,7 +3690,10 @@
       "token": "同步码"
     },
     "helper": "在另一台设备上输入此同步码。请勿转发。",
-    "countdown": "{{seconds}} 秒后刷新"
+    "cloudNotice": "生成同步码会将语言、主题等界面偏好上传至 SJMCL 同步服务。",
+    "generateCode": "生成同步码",
+    "saveFile": "保存为 JSON",
+    "fileError": "无法保存设置文件"
   },
   "SyncConfigImportModal": {
     "header": {
@@ -3638,7 +3702,14 @@
     "label": {
       "token": "同步码"
     },
-    "helper": "输入另一台设备生成的同步码。"
+    "helper": "输入另一台设备生成的同步码。",
+    "overwrite": "应用后将覆盖下列设置。",
+    "appearance": "外观偏好",
+    "general": "语言与通用偏好",
+    "apply": "应用设置",
+    "previewCode": "预览同步设置",
+    "openFile": "打开 JSON 文件",
+    "readError": "无法读取设置文件"
   },
   "Tauri": {
     "windowTitle": {
